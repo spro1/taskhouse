@@ -53,6 +53,11 @@ scripts/install.sh
 - 이미지를 빌드하거나 불러와 모두 띄우고,
 - 앱이 응답할 때까지 기다렸다가 1회용 설정 토큰을 출력합니다.
 
+옵션은 순서와 상관없이 붙입니다. `--port N`(기본 3000), `--public-url URL`(사용자가 여는 주소, 예:
+`http://10.0.0.5:3000`, `PUBLIC_URL`에 적힘), `--share-with DIR`(아래). 예:
+`scripts/install.sh images.tar --port 3001 --public-url http://10.0.0.5:3001`. 나중에 `PUBLIC_URL`을 바꿀 때는 `.env`의
+그 줄을 고치고(줄을 하나 더 넣지 말고) `compose up -d`를 실행합니다.
+
 모든 설정은 [`.env.example`](../.env.example)에 설명이 있습니다. `.env`를 고친 뒤에는 `docker compose up -d`
 (또는 `podman compose up -d`)로 반영합니다.
 
@@ -115,8 +120,8 @@ Taskhouse와 [Pagehouse](https://github.com/spro1/pagehouse)(위키)는 별도 �
 
 ```sh
 # Pagehouse가 /opt/pagehouse에 설치되어 있을 때 Taskhouse 추가 (이 폴더에서 실행)
-scripts/install.sh --share-with /opt/pagehouse            # 포트 3000, Pagehouse가 3000이면 3001
-PORT=8081 scripts/install.sh --share-with /opt/pagehouse  # 포트를 직접 지정
+scripts/install.sh images.tar --share-with /opt/pagehouse --public-url http://10.0.0.5:3001  # 포트 3000, Pagehouse가 3000이면 3001
+scripts/install.sh --share-with /opt/pagehouse --port 8081                                  # 포트를 직접 지정
 
 # Taskhouse가 /opt/taskhouse에 설치되어 있을 때 Pagehouse 추가
 curl -fsSL https://github.com/spro1/pagehouse/releases/latest/download/install.sh | sh -s -- --share-with /opt/taskhouse --port 3001
@@ -127,7 +132,8 @@ curl -fsSL https://github.com/spro1/pagehouse/releases/latest/download/install.s
 - 먼저 설치한 제품은 계속 실행되며 계정, 비밀번호, 그룹, 로그인 상태, 내용이 그대로입니다.
 - 추가한 제품에는 초기 설정과 설정 토큰이 없고, 기존 계정으로 바로 로그인합니다. 처음에는 그 제품의 관리자가 없고,
   다른 제품의 관리자가 처음 들어오면 관리자가 됩니다.
-- 설치 뒤 두 제품의 `.env`에 `PUBLIC_URL`을 넣고 각 폴더에서 `compose up -d`로 반영하면 메뉴에 상대 제품 링크가 나옵니다.
+- 각 제품 메뉴에 상대 제품 링크가 나오려면 둘 다 `PUBLIC_URL`이 있어야 합니다. Taskhouse는 `--public-url`로 주고,
+  Pagehouse는 `.env`에 넣은 뒤 그 폴더에서 `compose up -d`를 실행합니다.
 
 ### 함께 운영할 때
 

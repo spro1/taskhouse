@@ -88,7 +88,8 @@ scripts/install.sh
 
 The installer writes a `.env` with a random database password and `SECRET_KEY` (mode 600), starts everything,
 waits until it is healthy and prints the one-time setup token. Already running Pagehouse on this server? Add
-`--share-with /opt/pagehouse` to share its accounts. Details in the [installation guide](docs/install.md).
+`--share-with /opt/pagehouse` to share its accounts. `--port` and `--public-url` (the address people open) set the
+port and `PUBLIC_URL`. Details in the [installation guide](docs/install.md).
 
 ## Day-one checklist
 

@@ -53,6 +53,11 @@ The installer:
 - builds or loads the images and starts everything,
 - waits until the app answers and prints the one-time setup token.
 
+Options, in any order: `--port N` (default 3000), `--public-url URL` (the address people open, e.g.
+`http://10.0.0.5:3000`; written to `PUBLIC_URL`) and `--share-with DIR` (below). For example:
+`scripts/install.sh images.tar --port 3001 --public-url http://10.0.0.5:3001`. To change `PUBLIC_URL` later, edit
+its line in `.env` (don't add a second one) and run `compose up -d`.
+
 Every setting is described in [`.env.example`](../.env.example). After changing `.env`, apply it with
 `docker compose up -d` (or `podman compose up -d`).
 
@@ -115,8 +120,8 @@ of the first. It does not matter which comes first, and for a new server the ste
 
 ```sh
 # Pagehouse is installed in /opt/pagehouse. Add Taskhouse (run in this folder):
-scripts/install.sh --share-with /opt/pagehouse            # port 3000, or 3001 when Pagehouse has 3000
-PORT=8081 scripts/install.sh --share-with /opt/pagehouse  # choose the port
+scripts/install.sh images.tar --share-with /opt/pagehouse --public-url http://10.0.0.5:3001  # port 3000, or 3001 when Pagehouse has 3000
+scripts/install.sh --share-with /opt/pagehouse --port 8081                                  # choose the port
 
 # Taskhouse is installed in /opt/taskhouse. Add Pagehouse:
 curl -fsSL https://github.com/spro1/pagehouse/releases/latest/download/install.sh | sh -s -- --share-with /opt/taskhouse --port 3001
@@ -128,8 +133,8 @@ curl -fsSL https://github.com/spro1/pagehouse/releases/latest/download/install.s
 - The first product keeps running, and its accounts, passwords, groups, signed-in people and content stay as they are.
 - The added product has no setup step and no setup token: sign in with an account you already have. Nobody is its
   admin yet; the first admin of the other product who opens it becomes one.
-- Afterwards set `PUBLIC_URL` in the `.env` of both and apply it with `compose up -d` in each folder. That puts
-  the link to the other product in each menu.
+- Both need `PUBLIC_URL` for the link to the other product in each menu: give Taskhouse `--public-url`, and set
+  Pagehouse's in its `.env` (then `compose up -d` there).
 
 ### Running the two
 

@@ -88,7 +88,8 @@ scripts/install.sh
 
 설치 스크립트는 무작위 DB 비밀번호와 `SECRET_KEY`를 넣은 `.env`(권한 600)를 만들고, 모두 띄운 뒤 정상이 될 때까지
 기다렸다가 1회용 설정 토큰을 출력합니다. 같은 서버에 Pagehouse가 이미 있다면 `--share-with /opt/pagehouse`를 붙여
-계정을 공유할 수 있습니다. 자세한 내용은 [설치 안내](docs/install.ko.md)에 있습니다.
+계정을 공유할 수 있습니다. `--port`와 `--public-url`(사용자가 여는 주소)로 포트와 `PUBLIC_URL`을 정합니다. 자세한
+내용은 [설치 안내](docs/install.ko.md)에 있습니다.
 
 ## 첫날 할 일
 
