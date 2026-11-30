@@ -88,7 +88,8 @@ scripts/install.sh
 
 The installer writes a `.env` with a random database password and `SECRET_KEY` (mode 600), starts everything,
 waits until it is healthy and prints the one-time setup token. Already running Pagehouse on this server? Add
-`--share-with /opt/pagehouse` to share its accounts. Details in the [installation guide](docs/install.md).
+`--share-with /opt/pagehouse` to share its accounts. `--port` and `--public-url` (the address people open) set the
+port and `PUBLIC_URL`. Details in the [installation guide](docs/install.md).
 
 ## Day-one checklist
 
@@ -96,12 +97,12 @@ waits until it is healthy and prints the one-time setup token. Already running P
    printed (also in `docker compose logs app`). It becomes the administrator.
 2. **HTTPS.** Put it behind your reverse proxy and set `PUBLIC_URL`, `BIND_ADDRESS=127.0.0.1` and `TRUST_PROXY=1`
    in `.env`. See the [example](docs/install.md#https).
-3. **Invite the team.** In **Admin → People & SSO**, create invite links and send them over chat. No mail server is needed.
+3. **Invite the team.** In **Admin → People**, create invite links and send them over chat. No mail server is needed.
 4. **Projects.** Create one per team or product; the creator is its admin. Add people or groups under the project's
    **Settings**, and adjust statuses there if the default (To do, In progress, In review, Done) doesn't fit.
 5. **Backups.** Check that `backups/` fills up daily, then copy it off the server together with `.env`.
 6. **Email (optional).** Set `SMTP_URL` in `.env` for notification digests and "Forgot your password?" links.
-   Without it, admins issue reset links or temporary passwords in **Admin → People & SSO**.
+   Without it, admins issue reset links or temporary passwords in **Admin → People**.
 7. **SSO (optional).** See the [SSO guide](docs/sso.md).
 8. **Branding (optional).** In **Admin → Branding**, set a name, logo and accent color. They show on the sign-in screen,
    in the sidebar, the browser tab and favicon, link previews and mail subjects. With Pagehouse alongside, each product

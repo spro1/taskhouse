@@ -232,7 +232,7 @@ function Shell({ me, path }: { me: Me; path: string }) {
       <main>
         <div className="page">
           <Suspense fallback={null}>
-            {path === '/me' ? <MySettings me={me} /> : path.startsWith('/admin') ? <Admin me={me} tab={path === '/admin/monitor' ? 'monitor' : path === '/admin/audit' ? 'audit' : path === '/admin/branding' ? 'branding' : 'people'} /> : path === '/search' ? <Search />
+            {path === '/me' ? <MySettings me={me} /> : path.startsWith('/admin') ? <Admin me={me} tab={(['people', 'sso', 'audit', 'branding'] as const).find((k) => path === `/admin/${k}`) ?? 'overview'} /> : path === '/search' ? <Search />
               : browse ? <IssueView issueKey={browse} me={me} /> : m ? <ProjectPage pkey={m[1]} tab={m[2] ?? 'board'} me={me} />
               : <Home me={me} projects={projects} onNewProject={() => setNewProject(true)} />}
           </Suspense>

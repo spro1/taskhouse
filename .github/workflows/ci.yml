@@ -38,6 +38,7 @@ jobs:
       - run: npm run build
       - name: Shell scripts parse
         run: for f in scripts/*.sh docker/*.sh; do sh -n "$f"; done
+      - run: sh scripts/install.test.sh
 
   image:
     runs-on: ubuntu-latest
