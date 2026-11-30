@@ -194,7 +194,19 @@ label > input, label > select { font-weight: 400; color: var(--text); }
 .sidebar { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 10px 10px 8px; background: var(--bg-soft); border-right: 1px solid var(--line); overflow-y: auto; }
 .sidebar-top { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; padding: 4px 2px 4px 6px; }
 .sidebar-top .brand { flex: 1; font-size: 14px; }
-img.logo { object-fit: cover; background: none; }
+/* Admin → Branding and logos, as in Pagehouse. */
+.brand-form { display: flex; flex-direction: column; gap: 14px; }
+.brand-form > p { margin: -8px 0 0; }
+.brand-form label, .brand-form .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.brand-form label input { font-weight: 400; }
+.brand-form .row { display: flex; gap: 8px; align-items: center; }
+.brand-form .row input:not(.color-pick) { flex: 1; }
+.color-pick { width: 44px; padding: 2px; cursor: pointer; }
+.logo.img { width: auto; max-width: 160px; background: none; border-radius: 0; object-fit: contain; }
+.sidebar-top .logo.img { width: auto; max-width: 140px; }
+/* A dark logo on a transparent background would vanish on the dark theme: give it a light plate there. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .logo.img { background: #f4f4f2; padding: 3px; border-radius: 6px; } }
+:root[data-theme='dark'] .logo.img { background: #f4f4f2; padding: 3px; border-radius: 6px; }
 .sidebar-top .logo { width: 24px; height: 24px; font-size: 12px; border-radius: 6px; }
 .create-btn { width: 100%; margin-bottom: 8px; }
 .create-btn kbd { margin-left: auto; color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.15); border-color: rgb(255 255 255 / 0.3); }
@@ -513,3 +525,38 @@ button.select.status-select > .icon-svg:last-child { color: inherit; }
 .fields .picker { min-width: 0; }
 button.select.lang { width: auto; height: 30px; font-size: 13px; background: transparent; }
 .check.on-board { flex: none; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+
+/* ───────────── Admin, laid out as Pagehouse's ───────────── */
+.admin .tabs { gap: 4px; margin: 16px 0 4px; border-bottom: 1px solid var(--line); }
+.admin .tabs a { height: 38px; padding: 0 14px; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 14px; }
+.admin .tabs a:hover { background: none; color: var(--text); }
+.admin .tabs a.on { background: none; color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.admin { max-width: 880px; margin: 0 auto; padding: 36px 0 96px; }
+.admin > h1 { margin: 0 0 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.admin section { display: block; max-width: none; margin: 20px 0 0; padding: 20px 22px; border-radius: var(--r-lg); }
+.admin section > h3, .admin .box-head h3 { margin: 0 0 12px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.admin .box-head h3 { margin-bottom: 4px; }
+.admin section > p { margin: 8px 0 0; }
+.admin .brand-form { margin-top: 16px; }
+.admin section.sso, .admin .monitor section { display: flex; flex-direction: column; gap: 10px; }
+.admin .sso h3 { margin-bottom: 2px; }
+.admin .monitor section { max-width: none; }
+.admin .row { display: flex; gap: 8px; align-items: center; }
+.box-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.box-head p { margin: 4px 0 0; }
+.box-head input { width: 220px; }
+.copybox { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding: 14px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: var(--r); }
+.copybox input { flex: 1; font: 13px ui-monospace, SFMono-Regular, monospace; }
+.table-scroll { overflow-x: auto; }
+.grid { width: 100%; border-collapse: collapse; font-size: 14px; }
+.grid th { height: 34px; padding: 0 10px; border-bottom: 1px solid var(--line); text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); }
+.grid td { height: 52px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+.grid tr:last-child td { border-bottom: 0; }
+.grid select { width: auto; height: 30px; }
+.grid tr.dim td { color: var(--muted); }
+.row-actions { text-align: right; white-space: nowrap; }
+.row-actions button + button { margin-left: 14px; }
+.status-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: middle; }
+.status-dot.on { background: var(--ok); }
+.status-dot.off { background: var(--muted); }
+.tag { display: inline-flex; align-items: center; height: 18px; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--accent-soft); color: var(--accent); vertical-align: middle; }
