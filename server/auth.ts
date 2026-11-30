@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import { tx, type Db } from './db.ts'
 import { mailer, mailFrom, textFor } from './mail.ts'
+import { brandName } from './branding.ts'
 import { encrypting, isSealed, openSecret, sealSecret } from './secret.ts'
 import { audit, body, clientIp, fail, sha256, type Env, type User } from './http.ts'
 
@@ -263,7 +264,7 @@ export function registerAuth(app: Hono<Env>, db: Db) {
       await db.query(`INSERT INTO password_resets (token_hash, user_id, created_by, expires_at) VALUES ($1, $2, $2, now() + interval '1 hour')`, [sha256(token), u.id])
       const L = textFor(u.locale)
       const base = (process.env.PUBLIC_URL ?? '').replace(/\/$/, '') || new URL(c.req.url).origin
-      await transport.sendMail({ from: mailFrom(), to: email, subject: L.resetSubject, text: `${L.resetBody}\n\n${base}/reset/${token}\n\n${L.resetIgnore}\n` })
+      await transport.sendMail({ from: mailFrom(), to: email, subject: L.resetSubject(await brandName(db)), text: `${L.resetBody}\n\n${base}/reset/${token}\n\n${L.resetIgnore}\n` })
         .catch((e: Error) => console.error('forgot-password mail failed:', e.message))
     }
     return c.json({ ok: true })

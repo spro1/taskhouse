@@ -5,6 +5,7 @@ import nodemailer, { type Transporter } from 'nodemailer'
 import { inc } from './metrics.ts'
 import type { Db } from './db.ts'
 import { canSeeProject } from './access.ts'
+import { brandName } from './branding.ts'
 
 // Mail text in each account's language (users.locale; not chosen = Korean, like the interface).
 export const TEXT = {
@@ -12,10 +13,10 @@ export const TEXT = {
     kind: { created: '이슈를 만들었습니다', updated: '이슈를 바꿨습니다', transitioned: '상태를 바꿨습니다', commented: '댓글을 남겼습니다' } as Record<string, string>,
     system: '시스템',
     line: (actor: string, what: string) => `${actor}님이 ${what}`,
-    subject: (n: number) => `[Taskhouse] 새 알림 ${n}건`,
+    subject: (n: number, brand: string) => `[${brand}] 새 알림 ${n}건`,
     hello: (name: string) => `${name}님, 읽지 않은 알림입니다.`,
     off: '알림 메일은 내 설정에서 끌 수 있습니다:',
-    resetSubject: '[Taskhouse] 비밀번호 재설정',
+    resetSubject: (brand: string) => `[${brand}] 비밀번호 재설정`,
     resetBody: '아래 링크에서 새 비밀번호를 정하세요. 링크는 1시간 동안 한 번만 쓸 수 있습니다.',
     resetIgnore: '요청하지 않았다면 이 메일은 무시하세요.',
   },
@@ -23,10 +24,10 @@ export const TEXT = {
     kind: { created: 'created the issue', updated: 'updated the issue', transitioned: 'changed the status', commented: 'commented' } as Record<string, string>,
     system: 'System',
     line: (actor: string, what: string) => `${actor} ${what}`,
-    subject: (n: number) => `[Taskhouse] ${n} new notification${n === 1 ? '' : 's'}`,
+    subject: (n: number, brand: string) => `[${brand}] ${n} new notification${n === 1 ? '' : 's'}`,
     hello: (name: string) => `${name}, here is what you haven't read yet.`,
     off: 'You can turn these emails off in your settings:',
-    resetSubject: '[Taskhouse] Reset your password',
+    resetSubject: (brand: string) => `[${brand}] Reset your password`,
     resetBody: 'Choose a new password at the link below. It works once, for one hour.',
     resetIgnore: "If you didn't ask for this, ignore this email.",
   },
@@ -45,6 +46,7 @@ export async function sendDigests(db: Db, transport: Transporter, now = 'now()')
     WHERE n.read_at IS NULL AND n.mailed_at IS NULL AND u.email_notify AND u.disabled_at IS NULL
     GROUP BY n.user_id HAVING max(n.created_at) < ${now} - interval '5 minutes' OR min(n.created_at) < ${now} - interval '30 minutes'`)).rows
   let sent = 0
+  const brand = due.length ? await brandName(db) : ''
   for (const { user_id } of due) {
     // Claimed first, so two app instances never send the same digest.
     const rows = (await db.query(`UPDATE notifications n SET mailed_at = now() FROM issues i
@@ -67,7 +69,7 @@ export async function sendDigests(db: Db, transport: Transporter, now = 'now()')
       await transport.sendMail({
         from: mailFrom(),
         to: user.email,
-        subject: `${L.subject(items.length)}${byIssue.size === 1 ? ` · ${[...byIssue.keys()][0]}` : ''}`,
+        subject: `${L.subject(items.length, brand)}${byIssue.size === 1 ? ` · ${[...byIssue.keys()][0]}` : ''}`,
         text: `${L.hello(user.name)}\n\n${lines.join('\n\n')}\n\n${L.off} ${base}/me\n`,
       })
       sent++

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { logoUrl, useBranding } from './branding.ts'
 import { api, ApiError, message, PRIORITIES, type Issue, type Project, type Ref } from './api.ts'
 import { Avatar, Icon, PriorityIcon, TypeIcon } from './icons.tsx'
 import { applyTheme, theme as currentTheme, type Theme } from './theme.ts'
@@ -49,7 +50,11 @@ function Toast() {
   )
 }
 
-const Brand = () => <span className="brand"><span className="logo">T</span>Taskhouse</span>
+function Logo() {
+  const b = useBranding()
+  return <>{b.logo ? <img className="logo img" src={logoUrl(b.logo)} alt="" /> : <span className="logo">T</span>}{b.name || 'Taskhouse'}</>
+}
+const Brand = () => <span className="brand"><Logo /></span>
 // A project's colour comes from its id, the same everywhere it's shown.
 const PROJECT_COLORS = ['#2f6feb', '#6b5cf0', '#0d9488', '#d6409f', '#f76b15', '#30a46c', '#e5484d', '#8d6e63']
 export const ProjectBadge = ({ p, lg }: { p: { id: number; key: string; name: string }; lg?: boolean }) => (
@@ -227,7 +232,7 @@ function Shell({ me, path }: { me: Me; path: string }) {
       <main>
         <div className="page">
           <Suspense fallback={null}>
-            {path === '/me' ? <MySettings me={me} /> : path.startsWith('/admin') ? <Admin me={me} tab={path === '/admin/monitor' ? 'monitor' : path === '/admin/audit' ? 'audit' : 'people'} /> : path === '/search' ? <Search />
+            {path === '/me' ? <MySettings me={me} /> : path.startsWith('/admin') ? <Admin me={me} tab={path === '/admin/monitor' ? 'monitor' : path === '/admin/audit' ? 'audit' : path === '/admin/branding' ? 'branding' : 'people'} /> : path === '/search' ? <Search />
               : browse ? <IssueView issueKey={browse} me={me} /> : m ? <ProjectPage pkey={m[1]} tab={m[2] ?? 'board'} me={me} />
               : <Home me={me} projects={projects} onNewProject={() => setNewProject(true)} />}
           </Suspense>
@@ -253,7 +258,7 @@ function Sidebar(p: { me: Me; path: string; tab: string; projects: Project[]; cu
   return (
     <nav className="sidebar" aria-label={t('nav.label')}>
       <div className="sidebar-top">
-        <Link to="/" className="brand"><span className="logo">T</span>Taskhouse</Link>
+        <Link to="/" className="brand"><Logo /></Link>
         <button className="ghost icon bell" title={t('nav.notifications')} aria-label={t('nav.notifications')} onClick={p.onNotes}>
           <Icon name="bell" />{p.unread ? <span className="badge">{p.unread}</span> : null}
         </button>

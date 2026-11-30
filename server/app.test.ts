@@ -1,3 +1,4 @@
+import { brandHtml } from './branding.ts'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -850,6 +851,40 @@ test('profile: photos (upload, serve, other types refused, cleanup keeps them) a
   assert.equal((await carol.json('GET', '/api/me')).theme, 'dark')
   assert.equal((await carol.call('PATCH', '/api/me', { theme: 'neon' })).status, 400)
   assert.equal((await bob.call('GET', `/api/users/${carolId}/avatar`)).status, 404)
+})
+
+test('branding: admins set name, color and logo; everyone, signed in or not, reads them; cleanup keeps the logo', async () => {
+  const anon = client()
+  assert.deepEqual(await anon.list('GET', '/api/auth/branding'), { name: null, logo: null, accent: null })
+  assert.equal((await bob.call('PUT', '/api/admin/branding', { name: 'Acme' })).status, 403)
+  assert.equal((await admin.call('PUT', '/api/admin/branding', { accent: 'red;}</style>' })).status, 400) // goes into a <style>
+  assert.equal((await admin.call('PUT', '/api/admin/branding', { name: ' Acme\u0007 ', accent: '#AA3300' })).status, 200)
+  const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
+  const put = (type: string, bytes: Buffer = png) => {
+    const form = new FormData()
+    form.append('file', new File([new Uint8Array(bytes)], 'a', { type }))
+    return app.request('/api/admin/branding/logo', { method: 'PUT', headers: { cookie: admin.cookie }, body: form })
+  }
+  assert.equal((await put('image/svg+xml')).status, 400)
+  assert.equal((await put('image/png', Buffer.alloc(512 * 1024 + 1))).status, 413)
+  assert.equal((await put('image/png')).status, 200)
+  const b = await anon.list('GET', '/api/auth/branding')
+  assert.equal(b.name, 'Acme')
+  assert.equal(b.accent, '#aa3300')
+  assert.match(b.logo, /^[0-9a-f]{64}$/)
+  await pruneFiles(db, join(dataDir, 'files'), Date.now() + 2 * 3600_000)
+  const r = await anon.call('GET', `/api/auth/branding/logo?v=${b.logo}`)
+  assert.equal(r.headers.get('content-type'), 'image/png')
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), png)
+  const html = brandHtml('<head><title>Taskhouse</title><meta property="og:title" content="Taskhouse" /><link rel="icon" href="data:x" /></head>', { name: '<b>&', logo: `${b.logo}:image/png`, accent: '#aa3300' })
+  assert.match(html, /<title>&lt;b&gt;&amp;<\/title><meta property="og:title" content="&lt;b&gt;&amp;"/)
+  assert.match(html, /rel="icon" data-default="data:x" href="\/api\/auth\/branding\/logo\?v=/)
+  assert.match(html, /--accent:#aa3300/)
+  assert.equal((await admin.call('DELETE', '/api/admin/branding/logo')).status, 200)
+  assert.equal((await admin.call('PUT', '/api/admin/branding', { name: null, accent: null })).status, 200)
+  assert.deepEqual(await anon.list('GET', '/api/auth/branding'), { name: null, logo: null, accent: null })
+  assert.equal((await anon.call('GET', '/api/auth/branding/logo')).status, 404)
+  assert.ok((await db.query(`SELECT 1 FROM audit_log WHERE action = 'settings.branding'`)).rowCount)
 })
 
 test('helpers', () => {

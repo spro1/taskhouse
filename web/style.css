@@ -194,6 +194,7 @@ label > input, label > select { font-weight: 400; color: var(--text); }
 .sidebar { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 10px 10px 8px; background: var(--bg-soft); border-right: 1px solid var(--line); overflow-y: auto; }
 .sidebar-top { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; padding: 4px 2px 4px 6px; }
 .sidebar-top .brand { flex: 1; font-size: 14px; }
+img.logo { object-fit: cover; background: none; }
 .sidebar-top .logo { width: 24px; height: 24px; font-size: 12px; border-radius: 6px; }
 .create-btn { width: 100%; margin-bottom: 8px; }
 .create-btn kbd { margin-left: auto; color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.15); border-color: rgb(255 255 255 / 0.3); }

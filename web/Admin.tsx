@@ -1,14 +1,16 @@
-// Site admin: people (invite, disable, admin, reset link, temporary password), single sign-on and the audit log.
-import { useEffect, useState } from 'react'
+// Site admin: people (invite, disable, admin, reset link, temporary password), single sign-on, branding and the audit log.
+import { useEffect, useRef, useState } from 'react'
 import { api, message } from './api.ts'
 import { Link, toast, type Me } from './App.tsx'
 import { Monitor } from './Monitor.tsx'
 import { hasKey, t, type Key } from './i18n.ts'
+import { applyBranding, logoUrl, useBranding, type Branding } from './branding.ts'
+import { contrastOnWhite } from '../server/brand.ts'
 
 type Person = { id: number; email: string; name: string; isAdmin: boolean; sso: boolean; lastLoginAt: string | null; disabledAt: string | null }
 type Entry = { id: number; at: string; action: string; target: string | null; ip: string; ok: boolean; actor: string | null; detail: any }
 
-export function Admin({ me, tab }: { me: Me; tab: 'people' | 'monitor' | 'audit' }) {
+export function Admin({ me, tab }: { me: Me; tab: 'people' | 'monitor' | 'audit' | 'branding' }) {
   const [people, setPeople] = useState<Person[]>([])
   const [log, setLog] = useState<Entry[]>([])
   const [link, setLink] = useState<{ label: string; value: string } | null>(null)
@@ -30,8 +32,10 @@ export function Admin({ me, tab }: { me: Me; tab: 'people' | 'monitor' | 'audit'
         <Link to="/admin" className={tab === 'people' ? 'on' : ''}>{t('admin.tab.people')}</Link>
         <Link to="/admin/monitor" className={tab === 'monitor' ? 'on' : ''}>{t('admin.tab.monitor')}</Link>
         <Link to="/admin/audit" className={tab === 'audit' ? 'on' : ''}>{t('admin.tab.audit')}</Link>
+        <Link to="/admin/branding" className={tab === 'branding' ? 'on' : ''}>{t('admin.tab.branding')}</Link>
       </nav>
       {tab === 'monitor' && <Monitor />}
+      {tab === 'branding' && <BrandingSettings />}
       {tab === 'people' && <>
       <section>
         <h3>{t('admin.people')}</h3>
@@ -144,6 +148,55 @@ function Sso() {
           {v.enabled && <button onClick={() => save(false)}>{t('sso.disable')}</button>}
         </div>
       )}
+    </section>
+  )
+}
+
+const DEFAULT_ACCENT = '#2f6feb'
+
+/** The name (tab title, mail subjects), logo (sidebar, favicon) and accent color everyone sees, as in Pagehouse. */
+function BrandingSettings() {
+  const b = useBranding()
+  const [name, setName] = useState(b.name ?? '')
+  useEffect(() => setName(b.name ?? ''), [b.name])
+  const [accent, setAccent] = useState(b.accent ?? DEFAULT_ACCENT)
+  useEffect(() => setAccent(b.accent ?? DEFAULT_ACCENT), [b.accent])
+  const ratio = contrastOnWhite(accent)
+  const pick = useRef<HTMLInputElement>(null)
+  const run = (p: Promise<Partial<Branding>>) => p.then((r) => { applyBranding({ ...b, ...r }); toast(t('common.saved')) }, (x) => toast(message(x)))
+  return (
+    <section>
+      <h3>{t('brand.title')}</h3>
+      <p className="muted small">{t('brand.sub')}</p>
+      <form className="inline" onSubmit={(e) => { e.preventDefault(); run(api('PUT', '/api/admin/branding', { name })) }}>
+        <label>{t('brand.name')} <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Taskhouse" /></label>
+        <button disabled={name.trim() === (b.name ?? '')}>{t('common.save')}</button>
+      </form>
+      <form className="inline" onSubmit={(e) => { e.preventDefault(); run(api('PUT', '/api/admin/branding', { accent })) }}>
+        <label>{t('brand.accent')} <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} /></label>
+        <code className="small">{accent}</code>
+        <button disabled={accent === (b.accent ?? DEFAULT_ACCENT)}>{t('common.save')}</button>
+        {b.accent && <button type="button" className="ghost" onClick={() => run(api('PUT', '/api/admin/branding', { accent: null }))}>{t('brand.reset')}</button>}
+      </form>
+      {ratio < 4.5
+        ? <p className="error small" role="status">{t('brand.accent.low', { r: ratio.toFixed(1) })}</p>
+        : <p className="muted small">{t('brand.accent.hint')}</p>}
+      <div className="inline">
+        <span>{t('brand.logo')}</span>
+        {b.logo ? <img className="logo img" src={logoUrl(b.logo)} alt="" /> : <span className="logo">T</span>}
+        <button type="button" onClick={() => pick.current?.click()}>{t('brand.logo.change')}</button>
+        {b.logo && <button type="button" className="ghost danger" onClick={() => run(api('DELETE', '/api/admin/branding/logo'))}>{t('brand.reset')}</button>}
+      </div>
+      <p className="muted small">{t('brand.logo.hint')}</p>
+      <input ref={pick} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        if (!f) return
+        if (f.size > 512 * 1024) return toast(t('brand.logo.tooLarge'))
+        const form = new FormData()
+        form.append('file', f)
+        run(api('PUT', '/api/admin/branding/logo', form))
+      }} />
     </section>
   )
 }

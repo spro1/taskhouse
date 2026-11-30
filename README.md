@@ -52,7 +52,7 @@ An open-source, self-hosted alternative to Jira, and the sibling of [Pagehouse](
 | 🔒 **Permissions** | Four project roles (viewer, reporter, member, admin) for people or groups, three visibility levels. Issues outside your permissions answer 404 on every path |
 | 🔔 **Notifications** | In-app, email digests (SMTP), signed webhooks with retries, and Slack, Mattermost or Teams. Only ever to people who may see the issue |
 | 🤖 **AI agents** | Built-in MCP server: agents search, read, create, update, move and comment on issues with a personal API token and exactly your permissions |
-| 📊 **Admin** | Invites, disabling, admin rights, reset links and temporary passwords; SSO set up on a screen; monitoring (requests, errors, database, backups, storage) and Prometheus metrics; audit log |
+| 📊 **Admin** | Invites, disabling, admin rights, reset links and temporary passwords; SSO set up on a screen; branding (name, logo and accent color, also in the favicon and mail subjects); monitoring (requests, errors, database, backups, storage) and Prometheus metrics; audit log |
 | 🌐 **Interface** | English and Korean, light and dark themes and a profile photo, set per account. The same look and sidebar as Pagehouse |
 
 <table>
@@ -103,6 +103,9 @@ waits until it is healthy and prints the one-time setup token. Already running P
 6. **Email (optional).** Set `SMTP_URL` in `.env` for notification digests and "Forgot your password?" links.
    Without it, admins issue reset links or temporary passwords in **Admin → People & SSO**.
 7. **SSO (optional).** See the [SSO guide](docs/sso.md).
+8. **Branding (optional).** In **Admin → Branding**, set a name, logo and accent color. They show on the sign-in screen,
+   in the sidebar, the browser tab and favicon, link previews and mail subjects. With Pagehouse alongside, each product
+   keeps its own branding.
 
 ## Operations
 
