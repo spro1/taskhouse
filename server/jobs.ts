@@ -91,8 +91,9 @@ export async function runJobs(db: Db) {
 /** Attachment files nothing refers to any more (deleted 30+ days ago, or an upload whose transaction failed). */
 export async function pruneFiles(db: Db, filesDir: string, now = Date.now()) {
   await db.query(`DELETE FROM attachments WHERE deleted_at < now() - interval '30 days'`)
-  // Profile photos live in the same store.
-  const used = new Set((await db.query(`SELECT sha256 AS h FROM attachments UNION SELECT split_part(avatar, ':', 1) FROM users WHERE avatar IS NOT NULL`)).rows.map((r) => r.h))
+  // Profile photos and the branding logo live in the same store.
+  const used = new Set((await db.query(`SELECT sha256 AS h FROM attachments UNION SELECT split_part(avatar, ':', 1) FROM users WHERE avatar IS NOT NULL
+    UNION SELECT split_part(value->>'logo', ':', 1) FROM settings WHERE key = 'branding' AND value->>'logo' IS NOT NULL`)).rows.map((r) => r.h))
   let removed = 0
   for (const name of readdirSync(filesDir)) {
     const path = join(filesDir, name)

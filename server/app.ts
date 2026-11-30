@@ -14,6 +14,7 @@ import { metricsMiddleware, recordError } from './metrics.ts'
 import { registerMonitor } from './monitor.ts'
 import { registerMcp } from './mcp.ts'
 import { registerAvatars } from './avatar.ts'
+import { registerBranding } from './branding.ts'
 
 /** dbUrl turns on live updates (they need their own LISTEN connection). */
 export function createApp(db: Db, dataDir: string, dbUrl?: string) {
@@ -57,6 +58,7 @@ export function createApp(db: Db, dataDir: string, dbUrl?: string) {
   registerExport(app, db)
   registerMcp(app)
   registerAvatars(app, db, join(dataDir, 'files'))
+  registerBranding(app, db, join(dataDir, 'files'))
   const live = dbUrl ? registerLive(app, db, dbUrl) : null
   registerMonitor(app, db, join(dataDir, 'files'), () => live)
   app.all('/api/*', (c) => fail(c, 404, 'not_found'))

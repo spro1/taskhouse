@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
+import type { Context } from 'hono'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createApp } from './app.ts'
@@ -7,6 +8,7 @@ import { openDb } from './db.ts'
 import { ensureSetupToken } from './auth.ts'
 import { sealWebhookSecrets, startJobs } from './jobs.ts'
 import { startMail } from './mail.ts'
+import { branding, brandHtml } from './branding.ts'
 
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL is required, e.g. postgres://user:pass@localhost:5432/taskhouse')
@@ -27,9 +29,13 @@ app.use('/assets/*', async (c, next) => {
   await next()
   if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
 })
-app.use('*', serveStatic({ root: './dist' }))
 const shell = existsSync('./dist/index.html') ? readFileSync('./dist/index.html', 'utf8') : ''
-app.get('*', (c) => (shell ? c.html(shell, 200, { 'Cache-Control': 'no-cache' }) : c.text('Not found', 404)))
+// The shell carries the name, logo and color from Admin → Branding, so it is served here, never as a static file.
+const page = async (c: Context) => (shell ? c.html(brandHtml(shell, await branding(db)), 200, { 'Cache-Control': 'no-cache' }) : c.text('Not found', 404))
+app.get('/', page)
+app.get('/index.html', page)
+app.use('*', serveStatic({ root: './dist' }))
+app.get('*', page)
 
 const port = Number(process.env.PORT ?? 3000)
 const server = serve({ fetch: app.fetch, port }, () => console.log(`taskhouse listening on http://localhost:${port}`))
