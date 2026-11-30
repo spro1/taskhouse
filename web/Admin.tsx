@@ -1,6 +1,6 @@
 // Site admin: overview (monitoring), people (invite, disable, admin, reset link, temporary password), single sign-on,
 // the audit log and branding.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, message } from './api.ts'
 import { Link, toast, type Me } from './App.tsx'
 import { Monitor } from './Monitor.tsx'
@@ -135,11 +135,12 @@ type SsoView = {
   adminGroup: string; passwordLogin: boolean; autoCreate: boolean; trustEmail: boolean; redirectUri: string; encrypted: boolean
 }
 
-// Single sign-on (OpenID Connect). Read-only when the server sets it with OIDC_* environment variables.
+// Single sign-on (OpenID Connect), laid out as Pagehouse's. Read-only when the server sets it with OIDC_* variables.
 function Sso() {
   const [v, setV] = useState<SsoView>()
   const [f, setF] = useState({ issuer: '', clientId: '', clientSecret: '', label: '', groupsClaim: 'groups', adminGroup: '', passwordLogin: true, autoCreate: true, trustEmail: false })
-  const [test, setTest] = useState('')
+  const [check, setCheck] = useState<{ ok: boolean; text: string }>()
+  const [busy, setBusy] = useState(false)
   const apply = (s: SsoView) => {
     setV(s)
     setF({ issuer: s.issuer, clientId: s.clientId, clientSecret: '', label: s.label, groupsClaim: s.groupsClaim, adminGroup: s.adminGroup,
@@ -147,40 +148,71 @@ function Sso() {
   }
   useEffect(() => { api<SsoView>('GET', '/api/admin/sso').then(apply) }, [])
   if (!v) return null
-  const env = v.source === 'env'
-  const save = (enabled: boolean) => api<SsoView>('PUT', '/api/admin/sso', { ...f, enabled }).then((s) => { apply(s); toast(t(enabled ? 'sso.saved.on' : 'sso.saved.off')) }, (x) => toast(message(x)))
-  const text = (k: 'issuer' | 'clientId' | 'clientSecret' | 'label' | 'groupsClaim' | 'adminGroup', label: string, extra: object = {}) => (
-    <label>{label}<input value={f[k]} disabled={env} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...extra} /></label>
+  const locked = v.source === 'env'
+  const set = (patch: Partial<typeof f>) => { setF({ ...f, ...patch }); setCheck(undefined) }
+  const save = (enabled: boolean) => {
+    setBusy(true)
+    api<SsoView>('PUT', '/api/admin/sso', { ...f, enabled }).then((s) => { apply(s); toast(t(enabled ? 'sso.saved.on' : 'sso.saved.off')) }, (x) => toast(message(x))).finally(() => setBusy(false))
+  }
+  const test = () => {
+    setBusy(true)
+    api('POST', '/api/admin/sso/test', { issuer: f.issuer })
+      .then((r) => setCheck(r.ok ? { ok: true, text: t('sso.test.ok', { issuer: r.issuer }) } : { ok: false, text: t('sso.test.fail', { error: r.error }) }), (x) => setCheck({ ok: false, text: message(x) }))
+      .finally(() => setBusy(false))
+  }
+  const field = (label: string, input: ReactNode, hint?: string) => (
+    <label className="sso-field"><span>{label}</span>{input}{hint && <small className="muted">{hint}</small>}</label>
+  )
+  const text = (k: 'clientId' | 'label' | 'groupsClaim' | 'adminGroup', extra: object = {}) => (
+    <input value={f[k]} disabled={locked} onChange={(e) => set({ [k]: e.target.value })} {...extra} />
+  )
+  const check1 = (k: 'autoCreate' | 'passwordLogin' | 'trustEmail') => (
+    <label className="sso-check">
+      <input type="checkbox" checked={f[k]} disabled={locked} onChange={(e) => set({ [k]: e.target.checked })} />
+      <span><b>{t(`sso.${k}`)}</b><small className="muted">{t(`sso.${k}.hint`)}</small></span>
+    </label>
   )
   return (
     <section className="sso">
-      <h3>{t('sso.title')} <span className={`pill ${v.enabled ? 'c2' : 'c0'}`}>{v.enabled ? t('sso.on') : t('sso.off')}</span></h3>
-      {env && <p className="muted">{t('sso.env')}</p>}
-      <label>{t('sso.redirect')}<input readOnly value={v.redirectUri} onFocus={(e) => e.target.select()} /></label>
-      <p className="muted small">{t('sso.redirect.hint')}</p>
-      <div className="inline">
-        {text('issuer', t('sso.issuer'), { placeholder: 'https://sso.example.com/realms/company', type: 'url' })}
-        {!env && <button type="button" onClick={() => api('POST', '/api/admin/sso/test', { issuer: f.issuer }).then((r) => setTest(r.ok ? t('sso.test.ok', { issuer: r.issuer }) : t('sso.test.fail', { error: r.error })))}>{t('sso.test')}</button>}
-      </div>
-      {test && <p className="muted small" role="status">{test}</p>}
-      {text('clientId', t('sso.clientId'))}
-      {!env && text('clientSecret', t('sso.secret'), { type: 'password', placeholder: v.hasSecret ? t('sso.secret.kept') : '', autoComplete: 'new-password' })}
-      {!env && !v.encrypted && v.hasSecret && <p className="error small">{t('sso.plain')}</p>}
-      {text('label', t('sso.label'), { placeholder: 'SSO' })}
-      {text('groupsClaim', t('sso.groupsClaim'))}
-      {text('adminGroup', t('sso.adminGroup'))}
-      {(['autoCreate', 'passwordLogin', 'trustEmail'] as const).map((k) => (
-        <div key={k}>
-          <label className="check">
-            <input type="checkbox" checked={f[k]} disabled={env} onChange={(e) => setF({ ...f, [k]: e.target.checked })} />{t(`sso.${k}`)}
-          </label>
-          <p className="muted small">{t(`sso.${k}.hint`)}</p>
+      <div className="box-head">
+        <div>
+          <h3>{t('sso.title')}</h3>
+          <p className="muted small">{t('sso.sub')}</p>
         </div>
-      ))}
-      {!env && (
-        <div className="inline">
-          <button className="primary" onClick={() => save(true)}>{t(v.enabled ? 'common.save' : 'sso.enable')}</button>
-          {v.enabled && <button onClick={() => save(false)}>{t('sso.disable')}</button>}
+        <span className={`tag ${v.enabled ? '' : 'muted-tag'}`}>{t(v.enabled ? 'sso.on' : 'sso.off')}</span>
+      </div>
+      {locked && <div className="banner warn">{t('sso.env')}</div>}
+      {!locked && !v.encrypted && v.hasSecret && <div className="banner warn">{t('sso.plain')}</div>}
+      <div className="sso-redirect">
+        <span className="small muted">{t('sso.redirect')}</span>
+        <div className="row">
+          <code>{v.redirectUri}</code>
+          <button type="button" className="link small" onClick={() => navigator.clipboard?.writeText(v.redirectUri).then(() => toast(t('common.copied')), () => {})}>{t('common.copy')}</button>
+        </div>
+        <small className="muted">{t('sso.redirect.hint')}</small>
+      </div>
+      {field(t('sso.issuer'), <div className="row">
+        <input type="url" value={f.issuer} disabled={locked} placeholder="https://sso.example.com/realms/company" onChange={(e) => set({ issuer: e.target.value })} />
+        {!locked && <button type="button" disabled={busy || !f.issuer} onClick={test}>{t('sso.test')}</button>}
+      </div>, t('sso.issuer.hint'))}
+      {check && <div className={`banner ${check.ok ? 'ok' : 'warn'}`} role="status">{check.text}</div>}
+      {field(t('sso.clientId'), text('clientId'))}
+      {!locked && field(t('sso.secret'), <input type="password" autoComplete="new-password" value={f.clientSecret} placeholder={v.hasSecret ? t('sso.secret.kept') : ''}
+        onChange={(e) => set({ clientSecret: e.target.value })} />, t('sso.secret.hint'))}
+      {field(t('sso.label'), text('label', { placeholder: t('sso.label.ph'), maxLength: 60 }))}
+      {field(t('sso.groupsClaim'), text('groupsClaim', { maxLength: 100 }), t('sso.groupsClaim.hint'))}
+      {field(t('sso.adminGroup'), text('adminGroup', { maxLength: 200 }), t('sso.adminGroup.hint'))}
+      {check1('autoCreate')}
+      {check1('passwordLogin')}
+      {check1('trustEmail')}
+      {!locked && (
+        <div className="actions">
+          {v.enabled
+            ? <>
+                <button type="button" disabled={busy} onClick={() => save(false)}>{t('sso.disable')}</button>
+                <button type="button" className="primary" disabled={busy} onClick={() => save(true)}>{t('common.save')}</button>
+              </>
+            : <button type="button" className="primary" disabled={busy || !f.issuer || !f.clientId} onClick={() => save(true)}>{t('sso.enable')}</button>}
         </div>
       )}
     </section>
