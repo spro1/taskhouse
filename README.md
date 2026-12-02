@@ -114,6 +114,7 @@ port and `PUBLIC_URL`. Details in the [installation guide](docs/install.md).
 |---|---|
 | Backup | Automatic every 24 h into `backups/` (14 kept). Manual: `scripts/backup.sh` |
 | Restore | `scripts/restore.sh <backup>`. It backs up the current state first |
+| Lost admin password | `scripts/reset-password.sh <email>` prints a temporary password (for when no other admin can issue one and there is no mail) |
 | Upgrade | Read the [notes per version](docs/upgrading.md), copy the new files over the install folder, then `scripts/upgrade.sh` (`images.tar` for a bundle). It backs up first and keeps `.env` and all data |
 | Health | `curl localhost:3000/healthz`; **Admin → Monitoring** shows requests, errors, database, backups and storage; Prometheus at `/metrics` with `METRICS_TOKEN` |
 | Logs | `docker compose logs app` |
