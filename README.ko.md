@@ -113,6 +113,7 @@ scripts/install.sh
 |---|---|
 | 백업 | 24시간마다 `backups/`에 자동(14개 보관). 수동: `scripts/backup.sh` |
 | 복원 | `scripts/restore.sh <백업>`. 현재 상태를 먼저 백업합니다 |
+| 관리자 비밀번호 분실 | `scripts/reset-password.sh <이메일>`이 임시 비밀번호를 출력합니다(발급해 줄 다른 관리자도 메일도 없을 때) |
 | 업그레이드 | [버전별 안내](docs/upgrading.ko.md)를 읽고, 새 파일을 설치 폴더에 덮어쓴 뒤 `scripts/upgrade.sh`(번들이면 `images.tar`). 먼저 백업하고 `.env`와 데이터는 그대로 둡니다 |
 | 상태 | `curl localhost:3000/healthz`. **관리 → 모니터링**에서 요청·오류·DB·백업·저장 공간. `METRICS_TOKEN`을 넣으면 `/metrics`로 Prometheus 수집 |
 | 로그 | `docker compose logs app` |
