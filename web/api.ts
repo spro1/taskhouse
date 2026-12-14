@@ -8,7 +8,7 @@ export type Issue = {
   type: Ref & { level: number }; status: Status; assignee: Ref | null; reporter: Ref; parent: string | null
   sprint: (Ref & { state: string }) | null
 }
-export type Sprint = { id: number; name: string; goal: string; state: 'planned' | 'active' | 'closed'; endsAt: string | null }
+export type Sprint = { id: number; name: string; goal: string; state: 'planned' | 'active' | 'closed'; startedAt: string | null; endsAt: string | null; closedAt?: string | null }
 export type Project = {
   id: number; key: string; name: string; visibility: 'edit' | 'view' | 'private'; role: string; level: number
   statuses: (Status & { onBoard: boolean })[]; types: (Ref & { level: number })[]; sprints: Sprint[]

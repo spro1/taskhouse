@@ -30,9 +30,9 @@ const ko = {
   'priority.0': '긴급', 'priority.1': '높음', 'priority.2': '보통', 'priority.3': '낮음', 'priority.4': '최저',
   'category.0': '할 일', 'category.1': '진행', 'category.2': '완료',
 
-  'board.until': '{date}까지', 'board.noSprint': '진행 중인 스프린트가 없어 열린 이슈 전체(최근 14일 완료 포함)를 보여 줍니다.',
+  'board.noSprint': '진행 중인 스프린트가 없어 열린 이슈 전체(최근 14일 완료 포함)를 보여 줍니다.',
   'backlog.count': '{n}건 · {points}점', 'backlog.newIssue': '새 이슈 제목 입력 후 Enter',
-  'sprint.start': '스프린트 시작', 'sprint.complete': '스프린트 완료', 'sprint.create': '스프린트 만들기', 'sprint.active': '진행 중',
+  'sprint.start': '스프린트 시작', 'sprint.complete': '스프린트 완료', 'sprint.create': '스프린트 만들기', 'sprint.active': '진행 중', 'sprint.rename': '스프린트 이름 변경', 'sprint.closed': '완료된 스프린트', 'sprint.endsAt': '종료일',
   'sprint.completed': '스프린트를 완료했습니다. 미완료 {n}건을 {to}로 옮겼습니다.',
 
   'field.type': '유형', 'field.status': '상태', 'field.priority': '우선순위', 'field.assignee': '담당자', 'field.description': '설명', 'field.parent': '상위',
@@ -171,9 +171,9 @@ const en: Dict = {
   'priority.0': 'Urgent', 'priority.1': 'High', 'priority.2': 'Medium', 'priority.3': 'Low', 'priority.4': 'Lowest',
   'category.0': 'To do', 'category.1': 'In progress', 'category.2': 'Done',
 
-  'board.until': 'until {date}', 'board.noSprint': 'No active sprint, so this shows all open issues (and those done in the last 14 days).',
+  'board.noSprint': 'No active sprint, so this shows all open issues (and those done in the last 14 days).',
   'backlog.count': '{n} issues · {points} points', 'backlog.newIssue': 'New issue title, then Enter',
-  'sprint.start': 'Start sprint', 'sprint.complete': 'Complete sprint', 'sprint.create': 'Create sprint', 'sprint.active': 'active',
+  'sprint.start': 'Start sprint', 'sprint.complete': 'Complete sprint', 'sprint.create': 'Create sprint', 'sprint.active': 'active', 'sprint.rename': 'Rename sprint', 'sprint.closed': 'Completed sprints', 'sprint.endsAt': 'End date',
   'sprint.completed': 'Sprint completed. {n} unfinished issues moved to {to}.',
 
   'field.type': 'Type', 'field.status': 'Status', 'field.priority': 'Priority', 'field.assignee': 'Assignee', 'field.description': 'Description', 'field.parent': 'Parent',
