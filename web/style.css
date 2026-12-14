@@ -301,6 +301,11 @@ label > input, label > select { font-weight: 400; color: var(--text); }
 .backlog header { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; }
 .backlog header h3 { margin: 0; font-size: 14px; }
 .backlog header .counts { display: flex; gap: 4px; }
+.backlog header h3 button { font-weight: inherit; color: inherit; margin-left: -8px; }
+.backlog header input { height: 28px; width: 240px; }
+.backlog header input[type=date] { width: auto; font-size: 13px; }
+.backlog details.closed { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-soft); padding: 4px 8px; margin: 8px 0; }
+.backlog details summary { cursor: pointer; color: var(--text-2); font-size: 13px; padding: 4px; }
 .rows { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); }
 .rows li { cursor: grab; min-height: 40px; }
 .rows li:hover { background: var(--bg-soft); }

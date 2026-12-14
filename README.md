@@ -45,7 +45,7 @@ An open-source, self-hosted alternative to Jira, and the sibling of [Pagehouse](
 | | |
 |---|---|
 | 📋 **Issues** | Epics, stories, tasks, bugs and sub-tasks with the hierarchy checked; rich-text descriptions and comments with `@` mentions; links (blocks, relates), attachments, watching, full change history. Two people editing different fields never overwrite each other |
-| 🏃 **Scrum** | Backlog with drag-and-drop ranking, sprints (unfinished issues move on when one completes), a board where dragging a card moves it to another status. Quick filters by text, assignee and "only mine" |
+| 🏃 **Scrum** | Backlog with drag-and-drop ranking, sprints (unfinished issues move on when one completes; completed sprints stay listed with their dates and issues), a board where dragging a card moves it to another status. Quick filters by text, assignee and "only mine" |
 | 🔀 **Workflows** | Free movement by default. Statuses and transitions with who may use them, conditions (no open blockers, sub-tasks done, required fields) and what happens afterwards; choose which statuses appear on the board |
 | 👆 **Fast to use** | Clicking an issue opens it in a side panel; `C` creates an issue anywhere; ⌘K jumps to a key or searches; parent issues and links are picked by searching key or title. Changes by others appear live |
 | 🔎 **Search** | TQL, a JQL subset (`CHANGED`, `linked`, `membersOf()` and more), and filter chips on the same engine; saved filters. Korean particles handled and two-letter Korean words indexed. What you can't see never appears |

@@ -760,6 +760,8 @@ test('hardening: body size, cross-site requests, uploads, webhooks, export, inpu
   assert.equal((await bob.json('POST', '/api/search', { tql: 'type > 버그' })).http, 400)
   const sprint = await bob.json('POST', '/api/projects/DEMO/sprints', {})
   assert.equal((await bob.call('PATCH', `/api/projects/DEMO/sprints/${sprint.id}`, { endsAt: '내일' })).status, 400)
+  await bob.call('PATCH', `/api/projects/DEMO/sprints/${sprint.id}`, { name: '새 이름' })
+  assert.equal((await bob.list('GET', '/api/projects/DEMO/sprints')).find((x: any) => x.id === sprint.id).name, '새 이름')
 
   // Files nothing refers to go after an hour; files in use stay.
   const orphan = join(dataDir, 'files', 'f'.repeat(64))

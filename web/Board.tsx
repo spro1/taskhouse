@@ -1,6 +1,6 @@
 import { t } from './i18n.ts'
 import { Select } from './Select.tsx'
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type HTMLAttributes } from 'react'
 import { api, message, PRIORITIES, searchAll, subscribe, type Issue, type Project, type Ref, type Sprint } from './api.ts'
 import { Link, toast, type Me } from './App.tsx'
 import { Avatar, Icon, PriorityIcon, TypeIcon } from './icons.tsx'
@@ -8,6 +8,8 @@ import { Avatar, Icon, PriorityIcon, TypeIcon } from './icons.tsx'
 // Dragging carries the issue key; dropping on a card places the issue before it, on a column's free space at its end.
 const dragKey = (e: DragEvent, key: string) => e.dataTransfer.setData('text/plain', key)
 const dropKey = (e: DragEvent) => e.dataTransfer.getData('text/plain')
+
+const period = (from?: string | null, to?: string | null) => [from, to].filter(Boolean).map((d) => new Date(d!).toLocaleDateString()).join(' – ')
 
 /** Moves `key` into a status and/or before another issue, then reloads. Each step goes through the normal API rules. */
 async function move(key: string, opts: { to?: number; before?: string; after?: string; sprint?: number | null }, reload: () => void) {
@@ -125,7 +127,7 @@ export function Board({ project, me, onOpen, selected }: { project: Project; me:
         <button className={`toggle-chip ${mine ? 'on' : ''}`} aria-pressed={mine} onClick={() => setMine(!mine)}>{t('board.mine')}</button>
         {filtered ? <button className="ghost sm" onClick={() => { setQ(''); setPeople([]); setMine(false) }}>{t('board.clear')}</button> : null}
         <span className="grow" />
-        <span className="muted small">{active ? `${active.name}${active.endsAt ? ` · ${t('board.until', { date: new Date(active.endsAt).toLocaleDateString() })}` : ''}` : t('board.noSprint')}</span>
+        <span className="muted small">{active ? [active.name, period(active.startedAt, active.endsAt)].filter(Boolean).join(' · ') : t('board.noSprint')}</span>
       </div>
       {hidden.length > 0 && <p className="muted small">{t('board.hidden', { names: hidden.map((s) => `${s.name} (${issues.filter((i) => i.status.id === s.id).length})`).join(', ') })}</p>}
       <div className="board">
@@ -150,14 +152,30 @@ export function Board({ project, me, onOpen, selected }: { project: Project; me:
   )
 }
 
+function Row({ issue: i, onOpen, selected, onChanged, ...li }: { issue: Issue; onOpen: Open; selected?: string; onChanged: () => void } & HTMLAttributes<HTMLLIElement>) {
+  return (
+    <li {...li} className={i.key === selected ? 'selected' : ''} onClick={() => onOpen(i.key)}>
+      <TypeIcon type={i.type} />
+      <span className="key">{i.key}</span>
+      <span className="title-cell"><IssueLink issue={i} onOpen={onOpen} />{i.labels.slice(0, 3).map((l) => <span key={l} className="label">{l}</span>)}</span>
+      <span><span className={`lozenge c${i.status.category}`}>{i.status.name}</span></span>
+      <span className="pts" title={t('field.points')}>{i.points ?? '-'}</span>
+      <PriorityIcon priority={i.priority} label={PRIORITIES[i.priority]} />
+      <AssigneeMenu issue={i} onChanged={onChanged} />
+    </li>
+  )
+}
+
 export function Backlog({ project, reload, onOpen, selected }: { project: Project; reload: () => void; onOpen: Open; selected?: string }) {
   const [issues, setIssues] = useState<Issue[]>([])
   const [adding, setAdding] = useState<number | 'backlog' | null>(null)
   const [title, setTitle] = useState('')
   const [type, setType] = useState(() => String(project.types.find((x) => x.level === 1)?.id ?? ''))
   const [over, setOver] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<number | null>(null)
   // Epics and subtasks aren't planned on their own: subtasks show on their parent's screen.
-  const load = () => searchAll({ and: [{ field: 'project', value: project.key }, { field: 'statusCategory', op: '!=', value: 'done' }, { field: 'type', op: '!=', value: '에픽' }] })
+  // Done work stays listed in the active sprint until the sprint is completed; elsewhere it leaves the list.
+  const load = () => searchAll({ and: [{ field: 'project', value: project.key }, { or: [{ field: 'statusCategory', op: '!=', value: 'done' }, { field: 'sprint', value: 'open' }] }, { field: 'type', op: '!=', value: '에픽' }] })
     .then((r) => setIssues(r.filter((i) => i.type.level === 1)), (e) => toast(message(e)))
   useEffect(() => { load() }, [project.key])
   useLiveReload(project.key, () => { load(); reload() })
@@ -181,8 +199,20 @@ export function Backlog({ project, reload, onOpen, selected }: { project: Projec
             onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(null)}
             onDrop={(e) => { e.preventDefault(); setOver(null); move(dropKey(e), { sprint: s?.id ?? null, after: rows.at(-1)?.key }, load) }}>
             <header>
-              <h3>{s ? s.name : t('project.backlog')}</h3>
-              <span className="muted small">{t('backlog.count', { n: rows.length, points: pts })}{s?.endsAt ? ` · ${t('board.until', { date: new Date(s.endsAt).toLocaleDateString() })}` : ''}</span>
+              {s && renaming === s.id ? (
+                <input autoFocus defaultValue={s.name} maxLength={100} aria-label={t('sprint.rename')}
+                  // Escape puts the old name back, so the blur that follows saves nothing.
+                  onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.value = s.name; if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }}
+                  onBlur={(e) => { const name = e.target.value.trim(); setRenaming(null); if (name && name !== s.name) act(api('PATCH', `/api/projects/${project.key}/sprints/${s.id}`, { name })) }} />
+              ) : (
+                <h3>{s && project.level >= 2 ? <button className="ghost sm" title={t('sprint.rename')} onClick={() => setRenaming(s.id)}>{s.name}</button> : s ? s.name : t('project.backlog')}</h3>
+              )}
+              <span className="muted small">{t('backlog.count', { n: rows.length, points: pts })}{s?.startedAt ? ` · ${period(s.startedAt, project.level >= 2 ? null : s.endsAt)}` : ''}</span>
+              {s?.startedAt && project.level >= 2 && (
+                // The sprint ends at the end of the chosen day, local time.
+                <input type="date" key={s.endsAt} aria-label={t('sprint.endsAt')} title={t('sprint.endsAt')} defaultValue={s.endsAt ? new Date(s.endsAt).toLocaleDateString('sv') : ''}
+                  onBlur={(e) => { const d = new Date(`${e.target.value}T23:59:59`); if (!isNaN(+d) && d.toISOString() !== s.endsAt) act(api('PATCH', `/api/projects/${project.key}/sprints/${s.id}`, { endsAt: d.toISOString() })) }} />
+              )}
               <span className="grow" />
               <span className="counts">{byCat.map((n, c) => <span key={c} className={`pts lozenge c${c}`} title={t(`category.${c}` as 'category.0')}>{n}</span>)}</span>
               {s?.state === 'planned' && <button className="sm" onClick={() => act(api('POST', `/api/projects/${project.key}/sprints/${s.id}/start`, { days: 14 }))}>{t('sprint.start')}</button>}
@@ -191,16 +221,8 @@ export function Backlog({ project, reload, onOpen, selected }: { project: Projec
             </header>
             <ul className="list rows grid-rows">
               {rows.map((i) => (
-                <li key={i.id} draggable onDragStart={(e) => dragKey(e, i.key)} className={i.key === selected ? 'selected' : ''} onClick={() => onOpen(i.key)}
-                  onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(null); move(dropKey(e), { sprint: (s?.id ?? null) === (issues.find((x) => x.key === dropKey(e))?.sprint?.id ?? null) ? undefined : s?.id ?? null, before: i.key }, load) }}>
-                  <TypeIcon type={i.type} />
-                  <span className="key">{i.key}</span>
-                  <span className="title-cell"><IssueLink issue={i} onOpen={onOpen} />{i.labels.slice(0, 3).map((l) => <span key={l} className="label">{l}</span>)}</span>
-                  <span><span className={`lozenge c${i.status.category}`}>{i.status.name}</span></span>
-                  <span className="pts" title={t('field.points')}>{i.points ?? '-'}</span>
-                  <PriorityIcon priority={i.priority} label={PRIORITIES[i.priority]} />
-                  <AssigneeMenu issue={i} onChanged={load} />
-                </li>
+                <Row key={i.id} issue={i} onOpen={onOpen} selected={selected} onChanged={load} draggable onDragStart={(e) => dragKey(e, i.key)}
+                  onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(null); move(dropKey(e), { sprint: (s?.id ?? null) === (issues.find((x) => x.key === dropKey(e))?.sprint?.id ?? null) ? undefined : s?.id ?? null, before: i.key }, load) }} />
               ))}
               {!rows.length && <li className="list-empty">{t('backlog.empty')}</li>}
             </ul>
@@ -218,7 +240,35 @@ export function Backlog({ project, reload, onOpen, selected }: { project: Projec
           </section>
         )
       })}
+      <ClosedSprints project={project} onOpen={onOpen} selected={selected} />
     </div>
+  )
+}
+
+// Closed sprints, newest first, with their dates; opening one lists everything that was in it, done work included.
+function ClosedSprints({ project, onOpen, selected }: { project: Project; onOpen: Open; selected?: string }) {
+  const [list, setList] = useState<Sprint[] | null>(null)
+  const [issues, setIssues] = useState<Record<number, Issue[]>>({})
+  const fail = (e: unknown) => toast(message(e))
+  const load = (id: number) => searchAll({ and: [{ field: 'project', value: project.key }, { field: 'sprint', value: id }] })
+    .then((r) => setIssues((m) => ({ ...m, [id]: r.filter((i) => i.type.level === 1) })), fail)
+  return (
+    <details onToggle={(e) => e.target === e.currentTarget && e.currentTarget.open && api<Sprint[]>('GET', `/api/projects/${project.key}/sprints`).then((r) => setList(r.filter((s) => s.state === 'closed')), fail)}>
+      <summary>{t('sprint.closed')}</summary>
+      {list?.map((s) => {
+        const rows = issues[s.id]
+        return (
+          <details key={s.id} className="closed" onToggle={(e) => e.currentTarget.open && load(s.id)}>
+            <summary><b>{s.name}</b> · {period(s.startedAt, s.closedAt)}{rows ? ` · ${t('backlog.count', { n: rows.length, points: rows.reduce((n, i) => n + (i.points ?? 0), 0) })}` : ''}</summary>
+            <ul className="list rows grid-rows">
+              {rows?.map((i) => <Row key={i.id} issue={i} onOpen={onOpen} selected={selected} onChanged={() => load(s.id)} />)}
+              {rows?.length === 0 && <li className="list-empty">{t('common.none')}</li>}
+            </ul>
+          </details>
+        )
+      })}
+      {list?.length === 0 && <p className="muted small">{t('common.none')}</p>}
+    </details>
   )
 }
 
