@@ -53,7 +53,7 @@ export function registerBranding(app: Hono<Env>, db: Db, filesDir: string) {
     return c.body(readFileSync(path), 200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable' })
   })
   app.put('/api/admin/branding', async (c) => {
-    const b = await c.req.json().catch(() => ({}))
+    const b = await c.req.json<any>().catch(() => ({}))
     // Each field is optional; null brings back the default.
     const patch: { name?: string | null; accent?: string | null } = {}
     if ('name' in b) {

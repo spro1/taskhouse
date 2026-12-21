@@ -2,7 +2,7 @@
 // The database announces changes (migration 003); this process listens once and fans out to subscribed sockets.
 // With several app instances each listens on its own, so it works across them without anything extra.
 import type { Hono } from 'hono'
-import { createNodeWebSocket } from '@hono/node-ws'
+import { upgradeWebSocket } from '@hono/node-server'
 import type { WSContext } from 'hono/ws'
 import pg from 'pg'
 import type { Db } from './db.ts'
@@ -13,7 +13,6 @@ import { projectsFor } from './access.ts'
 const MAX_AGE_MS = 3600_000
 
 export function registerLive(app: Hono<Env>, db: Db, url: string) {
-  const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app: app as any })
   const subs = new Map<number, Set<WSContext>>()
   // Changes are batched per socket for 150 ms: a bulk edit of 200 issues becomes one message.
   const pending = new Map<WSContext, Set<number>>()
@@ -85,7 +84,6 @@ export function registerLive(app: Hono<Env>, db: Db, url: string) {
   }))
 
   return {
-    injectWebSocket,
     connections: () => [...subs.values()].reduce((n, set) => n + set.size, 0),
     ready: async () => { while (!listener) await new Promise((r) => setTimeout(r, 20)) },
     close: async () => {
