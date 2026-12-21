@@ -1,4 +1,5 @@
 import { serve } from '@hono/node-server'
+import { WebSocketServer } from 'ws'
 import { serveStatic } from '@hono/node-server/serve-static'
 import type { Context } from 'hono'
 import { existsSync, readFileSync } from 'node:fs'
@@ -38,8 +39,7 @@ app.use('*', serveStatic({ root: './dist' }))
 app.get('*', page)
 
 const port = Number(process.env.PORT ?? 3000)
-const server = serve({ fetch: app.fetch, port }, () => console.log(`taskhouse listening on http://localhost:${port}`))
-app.live?.injectWebSocket(server)
+const server = serve({ fetch: app.fetch, port, websocket: { server: new WebSocketServer({ noServer: true }) } }, () => console.log(`taskhouse listening on http://localhost:${port}`))
 for (const sig of ['SIGTERM', 'SIGINT'] as const)
   process.on(sig, () => {
     server.close(() => process.exit(0))
