@@ -101,10 +101,12 @@ export function Board({ project, me, onOpen, selected }: { project: Project; me:
   const [q, setQ] = useState('')
   const [people, setPeople] = useState<number[]>([])
   const [mine, setMine] = useState(false)
+  const asked = useRef(0) // only the newest answer is shown: a slow one for the project or sprint before must not win
   const load = () => {
+    const n = ++asked.current
     const scope = active ? { field: 'sprint', value: active.id }
       : { or: [{ field: 'statusCategory', op: '!=', value: 'done' }, { field: 'resolved', op: '>=', value: '-14d' }] }
-    searchAll({ and: [{ field: 'project', value: project.key }, scope, { field: 'type', op: '!=', value: '에픽' }] }).then(setIssues, (e) => toast(message(e)))
+    searchAll({ and: [{ field: 'project', value: project.key }, scope, { field: 'type', op: '!=', value: '에픽' }] }).then((r) => { if (n === asked.current) setIssues(r) }, (e) => toast(message(e)))
   }
   useEffect(load, [project.key, active?.id])
   useLiveReload(project.key, load, [active?.id])
@@ -175,8 +177,12 @@ export function Backlog({ project, reload, onOpen, selected }: { project: Projec
   const [renaming, setRenaming] = useState<number | null>(null)
   // Epics and subtasks aren't planned on their own: subtasks show on their parent's screen.
   // Done work stays listed in the active sprint until the sprint is completed; elsewhere it leaves the list.
-  const load = () => searchAll({ and: [{ field: 'project', value: project.key }, { or: [{ field: 'statusCategory', op: '!=', value: 'done' }, { field: 'sprint', value: 'open' }] }, { field: 'type', op: '!=', value: '에픽' }] })
-    .then((r) => setIssues(r.filter((i) => i.type.level === 1)), (e) => toast(message(e)))
+  const asked = useRef(0) // as on the board: only the newest answer is shown
+  const load = () => {
+    const n = ++asked.current
+    return searchAll({ and: [{ field: 'project', value: project.key }, { or: [{ field: 'statusCategory', op: '!=', value: 'done' }, { field: 'sprint', value: 'open' }] }, { field: 'type', op: '!=', value: '에픽' }] })
+      .then((r) => { if (n === asked.current) setIssues(r.filter((i) => i.type.level === 1)) }, (e) => toast(message(e)))
+  }
   useEffect(() => { load() }, [project.key])
   useLiveReload(project.key, () => { load(); reload() })
   const sprints: (Sprint | null)[] = [...project.sprints.filter((s) => s.state === 'active'), ...project.sprints.filter((s) => s.state === 'planned'), null]
