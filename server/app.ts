@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { join } from 'node:path'
 import { bodyLimit } from 'hono/body-limit'
+import { getCookie } from 'hono/cookie'
 import { secureHeaders } from 'hono/secure-headers'
 import type { Db } from './db.ts'
 import { fail, HttpError, MAX_UPLOAD, sameHost, type Env } from './http.ts'
@@ -39,9 +40,10 @@ export function createApp(db: Db, dataDir: string, dbUrl?: string) {
   const upload = bodyLimit({ maxSize: MAX_UPLOAD + 64 * 1024, onError: (c) => fail(c, 413, 'file_too_large') })
   app.use('/api/*', (c, next) => (c.req.path.endsWith('/attachments') ? upload : small)(c, next))
   // Browsers say where a request comes from: a change sent by another site (even a sibling subdomain, which
-  // SameSite cookies let through) is refused. API clients with a token don't use cookies and aren't affected.
+  // SameSite cookies let through) is refused. API clients with a token don't use cookies and aren't affected
+  // (a request that carries a session cookie is checked even if it also sends a token: the cookie signs it in if it is valid).
   app.use('/api/*', async (c, next) => {
-    if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.header('authorization')) return next()
+    if (c.req.method === 'GET' || c.req.method === 'HEAD' || (c.req.header('authorization') && !getCookie(c, 'sid'))) return next()
     const site = c.req.header('sec-fetch-site')
     const origin = c.req.header('origin')
     const ok = site ? site === 'same-origin' || site === 'none' : !origin || sameHost(origin, c.req.header('x-forwarded-host') ?? c.req.header('host'))

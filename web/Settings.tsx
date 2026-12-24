@@ -37,7 +37,7 @@ function Roles({ project, act, me }: { project: Project; act: (p: Promise<unknow
   const [users, setUsers] = useState<Ref[]>([])
   const [groups, setGroups] = useState<Ref[]>([])
   const [pick, setPick] = useState('')
-  useEffect(() => { api('GET', '/api/users').then(setUsers); api('GET', '/api/groups').then(setGroups) }, [])
+  useEffect(() => { api('GET', '/api/users').then(setUsers, (e) => toast(message(e))); api('GET', '/api/groups').then(setGroups, () => {}) }, [])
   const add = () => {
     const [kind, id] = pick.split(':')
     const ref = (kind === 'u' ? users : groups).find((x) => x.id === Number(id))
@@ -199,7 +199,7 @@ function Webhooks({ project }: { project: Project }) {
 
 export function MySettings({ me }: { me: Me }) {
   const [mine, setMine] = useState<{ emailNotify: boolean; mail: boolean; hasPassword: boolean; avatar: boolean }>()
-  useEffect(() => { api('GET', '/api/me').then(setMine) }, [])
+  useEffect(() => { api('GET', '/api/me').then(setMine, (e) => toast(message(e))) }, [])
   return (
     <div className="settings">
       <h1>{t('me.title')} <span className="muted">{me.email}</span></h1>

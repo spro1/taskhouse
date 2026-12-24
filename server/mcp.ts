@@ -3,6 +3,7 @@
 // agents get exactly the user's permissions, validation and history; nothing here bypasses them.
 import type { Context, Hono } from 'hono'
 import type { Env } from './http.ts'
+import { KEY_RE } from './issues.ts'
 
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const str = { type: 'string' } as const
@@ -154,6 +155,12 @@ async function runTool(app: Hono<Env>, c: Context, name: string, a: Record<strin
     if (typeof v !== 'string' || !v.trim()) throw new Error(`${field} is required`)
     return v.trim()
   }
+  // Keys go into request paths: anything that isn't a key (../me, WEB-1/comments) would reach another endpoint.
+  const issueKey = (v: unknown) => {
+    const k = text(v, 'key').toUpperCase()
+    if (!KEY_RE.test(k)) throw new Error(`"${k}" is not an issue key (e.g. WEB-12)`)
+    return k
+  }
   const person = async (v: string) => {
     if (!v) return null
     const list: { id: number; name: string; email: string }[] = await call('GET', `/api/users?q=${encodeURIComponent(v)}`)
@@ -181,7 +188,7 @@ async function runTool(app: Hono<Env>, c: Context, name: string, a: Record<strin
       return r.issues.map(line).join('\n') + (r.next ? '\n(more results: narrow the query or raise limit)' : '')
     }
     case 'get_issue': {
-      const k = text(a.key, 'key').toUpperCase()
+      const k = issueKey(a.key)
       const [i, rel, comments] = await Promise.all([call('GET', `/api/issues/${k}`), call('GET', `/api/issues/${k}/related`), call('GET', `/api/issues/${k}/comments`)])
       const head = [
         `key: ${i.key}`, `title: ${i.title}`, `type: ${i.type.name}`, `status: ${i.status.name}`, `priority: ${PRIORITY[i.priority]}`,
@@ -208,7 +215,7 @@ async function runTool(app: Hono<Env>, c: Context, name: string, a: Record<strin
       return `Created ${i.key}: ${i.title}${base ? ` (${base}/browse/${i.key})` : ''}`
     }
     case 'update_issue': {
-      const k = text(a.key, 'key').toUpperCase()
+      const k = issueKey(a.key)
       const set: Record<string, unknown> = {}
       if (typeof a.title === 'string' && a.title.trim()) set.title = a.title
       if (typeof a.description === 'string') set.doc = fromMarkdown(a.description)
@@ -223,7 +230,7 @@ async function runTool(app: Hono<Env>, c: Context, name: string, a: Record<strin
       return `Updated ${i.key}: ${Object.keys(set).join(', ')}.`
     }
     case 'transition_issue': {
-      const k = text(a.key, 'key').toUpperCase()
+      const k = issueKey(a.key)
       const want = text(a.status, 'status').toLowerCase()
       const moves: { name: string; to: { id: number; name: string } }[] = await call('GET', `/api/issues/${k}/transitions`)
       const m = moves.find((x) => x.to.name.toLowerCase() === want) ?? moves.find((x) => x.name.toLowerCase() === want)
@@ -232,11 +239,11 @@ async function runTool(app: Hono<Env>, c: Context, name: string, a: Record<strin
       return `${i.key} is now ${i.status.name}.`
     }
     case 'get_comments': {
-      const list = await call('GET', `/api/issues/${text(a.key, 'key').toUpperCase()}/comments`)
+      const list = await call('GET', `/api/issues/${issueKey(a.key)}/comments`)
       return list.map((x: any) => `- #${x.id} ${x.author.name}, ${x.createdAt}\n  ${toMarkdown(x.doc).replace(/\n/g, '\n  ')}`).join('\n') || 'No comments.'
     }
     case 'add_comment': {
-      const r = await call('POST', `/api/issues/${text(a.key, 'key').toUpperCase()}/comments`, { doc: fromMarkdown(text(a.body, 'body')) })
+      const r = await call('POST', `/api/issues/${issueKey(a.key)}/comments`, { doc: fromMarkdown(text(a.body, 'body')) })
       return `Added comment #${r.id}.`
     }
   }

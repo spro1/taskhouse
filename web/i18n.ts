@@ -98,7 +98,7 @@ const ko = {
 
   'err.bad_credentials': '이메일 또는 비밀번호가 맞지 않습니다.', 'err.too_many_attempts': '시도가 너무 많습니다. 15분 뒤에 다시 해 주세요.',
   'err.sso_only': '이 서버는 SSO로만 로그인할 수 있습니다.', 'err.bad_setup_token': '설정 토큰이 맞지 않습니다. 서버 로그에서 확인하세요.',
-  'err.already_set_up': '이미 설정이 끝났습니다.', 'err.login_required': '로그인이 필요합니다.', 'err.bad_request': '요청이 올바르지 않습니다.',
+  'err.already_set_up': '이미 설정이 끝났습니다.', 'err.login_required': '로그인이 필요합니다.', 'err.password_change_required': '임시 비밀번호를 먼저 바꿔야 합니다.', 'err.bad_request': '요청이 올바르지 않습니다.',
   'err.transition_not_allowed': '워크플로에서 허용하지 않는 이동입니다.', 'err.validation_failed': '전이 조건을 만족하지 않습니다.',
   'err.conflict': '다른 사람이 먼저 이 값을 바꿨습니다. 최신 값을 불러왔습니다.',
   'err.bad_hierarchy': '계층이 맞지 않습니다. 하위 작업은 표준 이슈 아래, 표준 이슈는 에픽 아래에만 둘 수 있습니다.',
@@ -239,7 +239,7 @@ const en: Dict = {
 
   'err.bad_credentials': "The email or password isn't right.", 'err.too_many_attempts': 'Too many attempts. Try again in 15 minutes.',
   'err.sso_only': 'This server only allows single sign-on.', 'err.bad_setup_token': "The setup token isn't right. Check the server log.",
-  'err.already_set_up': 'Setup is already done.', 'err.login_required': 'Please sign in.', 'err.bad_request': "The request isn't valid.",
+  'err.already_set_up': 'Setup is already done.', 'err.login_required': 'Please sign in.', 'err.password_change_required': 'Change your temporary password first.', 'err.bad_request': "The request isn't valid.",
   'err.transition_not_allowed': "The workflow doesn't allow that move.", 'err.validation_failed': "The transition's conditions aren't met.",
   'err.conflict': 'Someone changed this value first. The latest value is loaded.',
   'err.bad_hierarchy': "That hierarchy isn't allowed: subtasks go under standard issues, standard issues under epics.",

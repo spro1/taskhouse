@@ -37,7 +37,15 @@ export const textFor = (locale: string | null | undefined) => TEXT[locale === 'e
 let testTransport: Transporter | null = null
 /** Tests send through a capturing transport instead of SMTP. */
 export const useTestTransport = (t: Transporter | null) => void (testTransport = t)
-export const mailer = (): Transporter | null => testTransport ?? (process.env.SMTP_URL ? nodemailer.createTransport(process.env.SMTP_URL) : null)
+// One transport per SMTP_URL, not one per call: this is asked on every sign-in page and /api/me.
+let smtp: { url: string; transport: Transporter } | null = null
+export const mailer = (): Transporter | null => {
+  if (testTransport) return testTransport
+  const url = process.env.SMTP_URL
+  if (!url) return null
+  if (smtp?.url !== url) smtp = { url, transport: nodemailer.createTransport(url) }
+  return smtp.transport
+}
 export const mailFrom = () => process.env.SMTP_FROM || 'taskhouse@localhost'
 
 // `now` is a test hook (an SQL expression for the current time); never user input.

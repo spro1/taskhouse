@@ -31,15 +31,20 @@ export function IssueView({ issueKey, me, panel = false }: { issueKey: string; m
   const file = useRef<HTMLInputElement>(null)
   const base = `/api/issues/${issueKey}`
 
+  // The key this screen shows now: an answer for the issue shown before is dropped.
+  const shown = useRef(issueKey)
+  shown.current = issueKey
   const load = async () => {
     try {
       const i = await api<Issue>('GET', base)
+      if (shown.current !== issueKey) return
       setIssue(i)
       const pkey = issueKey.split('-')[0]
       const [p, r, m, cm, ch] = await Promise.all([api('GET', `/api/projects/${pkey}`), api('GET', `${base}/related`), api('GET', `${base}/transitions`), api('GET', `${base}/comments`), api('GET', `${base}/changes`)])
+      if (shown.current !== issueKey) return
       setProject(p); setRelated(r); setMoves(m); setComments(cm); setChanges(ch)
     } catch (e) {
-      setIssue(e instanceof ApiError && e.status === 404 ? null : undefined)
+      if (shown.current === issueKey) setIssue(e instanceof ApiError && e.status === 404 ? null : undefined)
     }
   }
   useEffect(() => { setEditingDesc(false); load() }, [issueKey])
@@ -48,7 +53,7 @@ export function IssueView({ issueKey, me, panel = false }: { issueKey: string; m
     if (!issue) return
     return subscribe(issueKey.split('-')[0], (ids) => { if (!ids || ids.includes(issue.id)) load() })
   }, [issueKey, issue?.id])
-  useEffect(() => { api<Ref[]>('GET', '/api/users').then(setUsers) }, [])
+  useEffect(() => { api<Ref[]>('GET', '/api/users').then(setUsers, (e) => toast(message(e))) }, [])
 
   if (issue === null) return <p>{t('issue.notFound')}</p>
   if (!issue || !project || !related) return null
