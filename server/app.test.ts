@@ -18,7 +18,7 @@ import { testDatabase } from './testdb.ts'
 import { parseTql } from './tql.ts'
 import { fromMarkdown, toMarkdown } from './mcp.ts'
 import { serve } from '@hono/node-server'
-import WebSocket from 'ws'
+import WebSocket, { WebSocketServer } from 'ws'
 import pg from 'pg'
 
 let db: Db
@@ -309,8 +309,7 @@ test('webhooks are queued with the change and signed on delivery', async () => {
 
 test('live updates: ids only, to people who can see the project', async () => {
   const liveApp = createApp(db, mkdtempSync(join(tmpdir(), 'taskhouse-')), dbUrl)
-  const server = serve({ fetch: liveApp.fetch, port: 0 })
-  liveApp.live!.injectWebSocket(server)
+  const server = serve({ fetch: liveApp.fetch, port: 0, websocket: { server: new WebSocketServer({ noServer: true }) } })
   await liveApp.live!.ready()
   const port = (server.address() as any).port
   const open = (cookie: string) => new Promise<{ ws: WebSocket; got: any[]; closed: Promise<number> }>((resolve, reject) => {

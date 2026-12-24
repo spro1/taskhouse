@@ -47,7 +47,7 @@ export async function audit(db: Db, c: Context, action: string, target: string |
 
 /** JSON body or {} — handlers validate each field themselves. */
 export const body = async (c: Context): Promise<Record<string, any>> => {
-  const b = await c.req.json().catch(() => null)
+  const b = await c.req.json<any>().catch(() => null)
   return b && typeof b === 'object' && !Array.isArray(b) ? b : {}
 }
 
