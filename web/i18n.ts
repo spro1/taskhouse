@@ -30,9 +30,9 @@ const ko = {
   'priority.0': '긴급', 'priority.1': '높음', 'priority.2': '보통', 'priority.3': '낮음', 'priority.4': '최저',
   'category.0': '할 일', 'category.1': '진행', 'category.2': '완료',
 
-  'board.until': '{date}까지', 'board.noSprint': '진행 중인 스프린트가 없어 열린 이슈 전체(최근 14일 완료 포함)를 보여 줍니다.',
+  'board.noSprint': '진행 중인 스프린트가 없어 열린 이슈 전체(최근 14일 완료 포함)를 보여 줍니다.',
   'backlog.count': '{n}건 · {points}점', 'backlog.newIssue': '새 이슈 제목 입력 후 Enter',
-  'sprint.start': '스프린트 시작', 'sprint.complete': '스프린트 완료', 'sprint.create': '스프린트 만들기', 'sprint.active': '진행 중',
+  'sprint.start': '스프린트 시작', 'sprint.complete': '스프린트 완료', 'sprint.create': '스프린트 만들기', 'sprint.active': '진행 중', 'sprint.rename': '스프린트 이름 변경', 'sprint.closed': '완료된 스프린트', 'sprint.endsAt': '종료일',
   'sprint.completed': '스프린트를 완료했습니다. 미완료 {n}건을 {to}로 옮겼습니다.',
 
   'field.type': '유형', 'field.status': '상태', 'field.priority': '우선순위', 'field.assignee': '담당자', 'field.description': '설명', 'field.parent': '상위',
@@ -98,7 +98,7 @@ const ko = {
 
   'err.bad_credentials': '이메일 또는 비밀번호가 맞지 않습니다.', 'err.too_many_attempts': '시도가 너무 많습니다. 15분 뒤에 다시 해 주세요.',
   'err.sso_only': '이 서버는 SSO로만 로그인할 수 있습니다.', 'err.bad_setup_token': '설정 토큰이 맞지 않습니다. 서버 로그에서 확인하세요.',
-  'err.already_set_up': '이미 설정이 끝났습니다.', 'err.login_required': '로그인이 필요합니다.', 'err.bad_request': '요청이 올바르지 않습니다.',
+  'err.already_set_up': '이미 설정이 끝났습니다.', 'err.login_required': '로그인이 필요합니다.', 'err.password_change_required': '임시 비밀번호를 먼저 바꿔야 합니다.', 'err.bad_request': '요청이 올바르지 않습니다.',
   'err.transition_not_allowed': '워크플로에서 허용하지 않는 이동입니다.', 'err.validation_failed': '전이 조건을 만족하지 않습니다.',
   'err.conflict': '다른 사람이 먼저 이 값을 바꿨습니다. 최신 값을 불러왔습니다.',
   'err.bad_hierarchy': '계층이 맞지 않습니다. 하위 작업은 표준 이슈 아래, 표준 이슈는 에픽 아래에만 둘 수 있습니다.',
@@ -171,9 +171,9 @@ const en: Dict = {
   'priority.0': 'Urgent', 'priority.1': 'High', 'priority.2': 'Medium', 'priority.3': 'Low', 'priority.4': 'Lowest',
   'category.0': 'To do', 'category.1': 'In progress', 'category.2': 'Done',
 
-  'board.until': 'until {date}', 'board.noSprint': 'No active sprint, so this shows all open issues (and those done in the last 14 days).',
+  'board.noSprint': 'No active sprint, so this shows all open issues (and those done in the last 14 days).',
   'backlog.count': '{n} issues · {points} points', 'backlog.newIssue': 'New issue title, then Enter',
-  'sprint.start': 'Start sprint', 'sprint.complete': 'Complete sprint', 'sprint.create': 'Create sprint', 'sprint.active': 'active',
+  'sprint.start': 'Start sprint', 'sprint.complete': 'Complete sprint', 'sprint.create': 'Create sprint', 'sprint.active': 'active', 'sprint.rename': 'Rename sprint', 'sprint.closed': 'Completed sprints', 'sprint.endsAt': 'End date',
   'sprint.completed': 'Sprint completed. {n} unfinished issues moved to {to}.',
 
   'field.type': 'Type', 'field.status': 'Status', 'field.priority': 'Priority', 'field.assignee': 'Assignee', 'field.description': 'Description', 'field.parent': 'Parent',
@@ -239,7 +239,7 @@ const en: Dict = {
 
   'err.bad_credentials': "The email or password isn't right.", 'err.too_many_attempts': 'Too many attempts. Try again in 15 minutes.',
   'err.sso_only': 'This server only allows single sign-on.', 'err.bad_setup_token': "The setup token isn't right. Check the server log.",
-  'err.already_set_up': 'Setup is already done.', 'err.login_required': 'Please sign in.', 'err.bad_request': "The request isn't valid.",
+  'err.already_set_up': 'Setup is already done.', 'err.login_required': 'Please sign in.', 'err.password_change_required': 'Change your temporary password first.', 'err.bad_request': "The request isn't valid.",
   'err.transition_not_allowed': "The workflow doesn't allow that move.", 'err.validation_failed': "The transition's conditions aren't met.",
   'err.conflict': 'Someone changed this value first. The latest value is loaded.',
   'err.bad_hierarchy': "That hierarchy isn't allowed: subtasks go under standard issues, standard issues under epics.",

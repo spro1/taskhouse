@@ -100,6 +100,8 @@ const redirectUri = (c: Context, cfg: Oidc) => `${cfg.publicUrl || new URL(c.req
 
 export function registerAuth(app: Hono<Env>, db: Db) {
   const one = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows[0]
+  // A new password (reset, change, temporary) ends the API tokens too: whoever knew the old one may have made some.
+  const revokeTokens = (q: Pick<Db, 'query'>, userId: number) => q.query('UPDATE api_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId])
 
   const storedSso = async (): Promise<SsoSettings | null> => {
     const s = (await one(`SELECT value FROM accounts.settings WHERE key = 'sso'`))?.value as SsoSettings | undefined
@@ -138,7 +140,7 @@ export function registerAuth(app: Hono<Env>, db: Db) {
     return c.json({
       setupRequired: !(await one('SELECT 1 AS x FROM users LIMIT 1')),
       // "Forgot password" needs mail; without it the sign-in screen says to ask an admin.
-      forgot: !!mailer(),
+      forgot: !!mailer() && !!publicUrl(),
       passwordLogin: cfg?.passwordLogin ?? true,
       sso: cfg ? { label: cfg.label } : null,
     })
@@ -168,14 +170,11 @@ export function registerAuth(app: Hono<Env>, db: Db) {
   app.post('/api/auth/login', async (c) => {
     const b = await body(c)
     const email = String(b.email ?? '').toLowerCase()
-    if (!(await passwordLogin())) {
-      // SSO-only mode still lets admins with a password in (break-glass), so an IdP outage can be fixed.
-      // Linking the account to SSO later doesn't take that away.
-      const u = await one(`SELECT id FROM users WHERE email = $1 AND is_admin AND password_hash <> ''`, [email])
-      if (!u) return fail(c, 403, 'sso_only')
-    }
     if (throttled(c, email)) return tooMany(c)
-    const u = await one('SELECT id, password_hash, disabled_at FROM users WHERE email = $1', [email])
+    // SSO-only mode still lets admins with a password in (break-glass), so an IdP outage can be fixed.
+    // Linking the account to SSO later doesn't take that away. Everyone else gets the answer a wrong password gets,
+    // so this can't be used to find out which addresses are admins.
+    const u = await one(`SELECT id, password_hash, disabled_at FROM users WHERE email = $1${(await passwordLogin()) ? '' : ' AND is_admin'}`, [email])
     if (!checkPassword(String(b.password ?? ''), u?.password_hash ?? '') || u.disabled_at) {
       failed(c, email)
       await audit(db, c, 'auth.login', email, false, undefined, u?.id ?? null)
@@ -240,6 +239,7 @@ export function registerAuth(app: Hono<Env>, db: Db) {
       if (!r) return null
       await q.query('UPDATE users SET password_hash = $2, must_change_password = false WHERE id = $1', [r.user_id, hashPassword(b.password)])
       await q.query('DELETE FROM sessions WHERE user_id = $1', [r.user_id])
+      await revokeTokens(q, r.user_id)
       return r.user_id as number
     })
     if (!id) return fail(c, 404, 'reset_invalid')
@@ -253,7 +253,9 @@ export function registerAuth(app: Hono<Env>, db: Db) {
   // sign-in limits, so nobody gets flooded with mail.
   app.post('/api/auth/forgot', async (c) => {
     const transport = mailer()
-    if (!transport) return fail(c, 404, 'mail_off')
+    // The link is built from PUBLIC_URL only: the request's Host header is whatever the sender says it is.
+    const base = publicUrl()
+    if (!transport || !base) return fail(c, 404, 'mail_off')
     const email = String((await body(c)).email ?? '').trim().toLowerCase()
     if (throttled(c, `forgot:${email}`)) return tooMany(c)
     failed(c, `forgot:${email}`)
@@ -263,7 +265,6 @@ export function registerAuth(app: Hono<Env>, db: Db) {
       const token = b64url(randomBytes(24))
       await db.query(`INSERT INTO password_resets (token_hash, user_id, created_by, expires_at) VALUES ($1, $2, $2, now() + interval '1 hour')`, [sha256(token), u.id])
       const L = textFor(u.locale)
-      const base = (process.env.PUBLIC_URL ?? '').replace(/\/$/, '') || new URL(c.req.url).origin
       await transport.sendMail({ from: mailFrom(), to: email, subject: L.resetSubject(await brandName(db)), text: `${L.resetBody}\n\n${base}/reset/${token}\n\n${L.resetIgnore}\n` })
         .catch((e: Error) => console.error('forgot-password mail failed:', e.message))
     }
@@ -369,10 +370,13 @@ export function registerAuth(app: Hono<Env>, db: Db) {
     if (c.req.path.startsWith('/api/auth/')) return next()
     const sid = getCookie(c, 'sid')
     const bearer = c.req.header('authorization')?.match(/^Bearer\s+(th_[A-Za-z0-9_-]+)$/)?.[1]
-    const cols = `u.id, u.email, u.name, u.is_admin AS "isAdmin"`
-    const user: User | undefined = sid
+    const cols = `u.id, u.email, u.name, u.is_admin AS "isAdmin", u.must_change_password AS "mustChange"`
+    // A cookie that is no session (expired, left over from another app on this host) doesn't get in the token's way.
+    // The cross-site check in app.ts already ran for any request that carries a cookie, whichever of the two signs it in.
+    const found: (User & { mustChange?: boolean }) | undefined = (sid
       ? await one(`SELECT ${cols} FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`, [sha256(sid)])
-      : bearer
+      : undefined)
+      ?? (bearer
         ? await one(
             `UPDATE api_tokens t SET last_used_at = now() FROM users u
              WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > now() AND u.id = t.user_id AND u.disabled_at IS NULL
@@ -380,8 +384,11 @@ export function registerAuth(app: Hono<Env>, db: Db) {
              RETURNING ${cols}`,
             [sha256(bearer), TOKEN_SSO_GRACE_DAYS],
           )
-        : undefined
-    if (!user) return fail(c, 401, 'login_required')
+        : undefined)
+    if (!found) return fail(c, 401, 'login_required')
+    const { mustChange, ...user } = found
+    // A temporary password only lets its holder choose their own (the web app shows nothing else either).
+    if (mustChange && c.req.path !== '/api/me' && c.req.path !== '/api/me/password') return fail(c, 403, 'password_change_required')
     // Accounts shared with Pagehouse: Taskhouse added later has no admin of its own, so a Pagehouse admin becomes one.
     if (!hasAdmin) {
       if (!user.isAdmin && (await one(
@@ -422,6 +429,7 @@ export function registerAuth(app: Hono<Env>, db: Db) {
     }
     await db.query('UPDATE users SET password_hash = $2, must_change_password = false WHERE id = $1', [c.get('user').id, hashPassword(b.password)])
     await db.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [c.get('user').id, sha256(getCookie(c, 'sid') ?? '')])
+    await revokeTokens(db, c.get('user').id)
     await audit(db, c, 'user.password', String(c.get('user').id))
     return c.json({ ok: true })
   })
@@ -470,7 +478,7 @@ export function registerAuth(app: Hono<Env>, db: Db) {
       // Disabling signs the person out everywhere and kills their tokens.
       if (u && b.disabled === true) {
         await q.query('DELETE FROM sessions WHERE user_id = $1', [id])
-        await q.query('UPDATE api_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [id])
+        await revokeTokens(q, id)
       }
       return u
     })
@@ -497,6 +505,7 @@ export function registerAuth(app: Hono<Env>, db: Db) {
     const r = await db.query('UPDATE users SET password_hash = $2, must_change_password = true WHERE id = $1 AND disabled_at IS NULL', [id, hashPassword(password)])
     if (!r.rowCount) return fail(c, 404, 'not_found')
     await db.query('DELETE FROM sessions WHERE user_id = $1', [id])
+    await revokeTokens(db, id)
     await audit(db, c, 'user.temp_password', String(id))
     return c.json({ password })
   })
@@ -516,8 +525,9 @@ export function registerAuth(app: Hono<Env>, db: Db) {
     if (!name || !members) return fail(c, 400, 'bad_request')
     const r = await tx(db, async (q) => {
       const g = (await q.query(`INSERT INTO groups (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [name])).rows[0]
-      await q.query('DELETE FROM group_members WHERE group_id = $1', [g.id])
-      await q.query('INSERT INTO group_members (group_id, user_id) SELECT $1, id FROM users WHERE id = ANY($2)', [g.id, members])
+      // Memberships made by SSO sign-in belong to the IdP: they stay.
+      await q.query(`DELETE FROM group_members WHERE group_id = $1 AND source IS DISTINCT FROM 'oidc'`, [g.id])
+      await q.query('INSERT INTO group_members (group_id, user_id) SELECT $1, id FROM users WHERE id = ANY($2) ON CONFLICT DO NOTHING', [g.id, members])
       return g
     })
     await audit(db, c, 'group.update', name, true, { members })

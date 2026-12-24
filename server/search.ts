@@ -37,6 +37,7 @@ export function dateValue(v: unknown, now = Date.now()): string {
 export function compile(node: Node, user: User, add: (v: unknown) => string, depth = 0): string {
   const bad = (why: string) => new HttpError(400, 'bad_query', { why })
   if (depth > 20) throw bad('too deep')
+  if (!node || typeof node !== 'object') throw bad('bad filter')
   if (node.and || node.or) {
     const list = (node.and ?? node.or)!
     if (!Array.isArray(list) || list.length > 50) throw bad('bad list')

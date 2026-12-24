@@ -222,6 +222,7 @@ test('rank, search, Korean text, sprints', async () => {
   assert.deepEqual(await keys({ field: 'labels', value: 'gpu' }), ['DEMO-1'])
   assert.deepEqual(await keys({ and: [all, { field: 'created', op: '>=', value: '-1d' }] }, 'key desc'), ['DEMO-3', 'DEMO-2', 'DEMO-1'])
   assert.equal((await bob.json('POST', '/api/search', { query: { field: 'nope', value: 1 } })).error, 'bad_query')
+  for (const query of [{ and: [null] }, { or: ['x'] }, { not: 7 }]) assert.deepEqual(await bob.json('POST', '/api/search', { query }), { error: 'bad_query', why: 'bad filter', http: 400 })
   assert.equal((await bob.json('POST', '/api/search', { query: all, sort: 'rank; DROP TABLE issues' })).error, 'bad_query')
   const page = await bob.list('POST', '/api/search', { query: all, sort: 'key asc', limit: 2 })
   assert.equal(page.issues.length, 2)
@@ -548,7 +549,10 @@ test('SSO: sign-in, groups, and every check that should refuse', async () => {
     assert.equal(linked.me.isAdmin, true)
     process.env.PASSWORD_LOGIN = '0'
     assert.equal((await client().call('POST', '/api/auth/login', { email: 'admin@example.test', password: 'password1' })).status, 200)
-    assert.equal((await client().json('POST', '/api/auth/login', { email: 'bob@example.test', password: 'password1' })).error, 'sso_only')
+    // Anyone else gets exactly what a wrong password gets: the answer doesn't say which addresses are admins.
+    const refused = await Promise.all([{ email: 'bob@example.test', password: 'password1' }, { email: 'admin@example.test', password: 'wrong-password' }, { email: 'nobody@example.test', password: 'password1' }]
+      .map((b) => client().json('POST', '/api/auth/login', b)))
+    assert.deepEqual(refused, Array(3).fill({ error: 'bad_credentials', http: 401 }))
 
     // The same provider set up on the admin screen. Environment variables win, so first the screen is read-only.
     assert.equal((await admin.json('PUT', '/api/admin/sso', { enabled: true, issuer, clientId: 'taskhouse' })).error, 'sso_env')
@@ -673,6 +677,7 @@ test('forgot password (mail) and temporary passwords (admin)', async () => {
   const transport = nodemailer.createTransport({ jsonTransport: true })
   transport.sendMail = (async (m: any) => (mails.push(m), {})) as any
   useTestTransport(transport)
+  process.env.PUBLIC_URL = 'http://tasks.example.test' // reset links need it (see the account hardening test)
   try {
     assert.equal((await client().json('GET', '/api/auth/state')).forgot, true)
     // Same answer with or without an account; only the real one gets mail.
@@ -694,6 +699,7 @@ test('forgot password (mail) and temporary passwords (admin)', async () => {
     assert.equal((await client().call('POST', '/api/auth/forgot', { email: 'flood@example.test' })).status, 429)
   } finally {
     useTestTransport(null)
+    delete process.env.PUBLIC_URL
   }
 
   const carolId = (await admin.list('GET', '/api/admin/users')).find((u: any) => u.email === 'carol@example.test').id
@@ -759,6 +765,8 @@ test('hardening: body size, cross-site requests, uploads, webhooks, export, inpu
   assert.equal((await bob.json('POST', '/api/search', { tql: 'type > 버그' })).http, 400)
   const sprint = await bob.json('POST', '/api/projects/DEMO/sprints', {})
   assert.equal((await bob.call('PATCH', `/api/projects/DEMO/sprints/${sprint.id}`, { endsAt: '내일' })).status, 400)
+  await bob.call('PATCH', `/api/projects/DEMO/sprints/${sprint.id}`, { name: '새 이름' })
+  assert.equal((await bob.list('GET', '/api/projects/DEMO/sprints')).find((x: any) => x.id === sprint.id).name, '새 이름')
 
   // Files nothing refers to go after an hour; files in use stay.
   const orphan = join(dataDir, 'files', 'f'.repeat(64))
@@ -821,6 +829,15 @@ test('MCP: tools act as the token owner, with their permissions', async () => {
   assert.match((await tool('get_comments', { key })).content[0].text, /확인했습니다/)
   // Nothing beyond the token owner's rights: a project bob can't see is "not found", as in the REST API.
   assert.equal((await tool('get_issue', { key: 'SECRET-1' })).isError, true)
+  // A key goes into the request path: anything that isn't one is refused before it can name another endpoint.
+  for (const bad of ['../me', `${key}/comments`, '../projects/DEMO', 'demo 1']) {
+    for (const name of ['get_issue', 'get_comments', 'update_issue']) {
+      const r = await tool(name, { key: bad, title: 'x' })
+      assert.equal(r.isError, true)
+      assert.match(r.content[0].text, /is not an issue key/)
+    }
+  }
+  assert.match((await tool('get_comments', { key: key.toLowerCase() })).content[0].text, /확인했습니다/)
   assert.equal((await rpc('tools/call', { name: 'drop_database', arguments: {} })).error.code, -32602)
 })
 
@@ -884,6 +901,84 @@ test('branding: admins set name, color and logo; everyone, signed in or not, rea
   assert.deepEqual(await anon.list('GET', '/api/auth/branding'), { name: null, logo: null, accent: null })
   assert.equal((await anon.call('GET', '/api/auth/branding/logo')).status, 404)
   assert.ok((await db.query(`SELECT 1 FROM audit_log WHERE action = 'settings.branding'`)).rowCount)
+})
+
+test('account hardening: reset links, temporary passwords, tokens after a new password, notifications after losing access', async () => {
+  const eve = client()
+  const inv = await admin.json('POST', '/api/admin/invites', { email: 'eve@example.test' })
+  assert.equal((await eve.call('POST', `/api/auth/invite/${inv.token}`, { name: 'Eve', password: 'eve-first-1' })).status, 200)
+  const eveId = (await eve.json('GET', '/api/me')).id
+
+  // Reset mail: the link comes from PUBLIC_URL, never from the request's Host header; without PUBLIC_URL there is no mail.
+  const mails: any[] = []
+  const transport = nodemailer.createTransport({ jsonTransport: true })
+  transport.sendMail = (async (m: any) => (mails.push(m), {})) as any
+  useTestTransport(transport)
+  try {
+    assert.equal((await client().json('GET', '/api/auth/state')).forgot, false)
+    assert.equal((await client().json('POST', '/api/auth/forgot', { email: 'eve@example.test' })).error, 'mail_off')
+    process.env.PUBLIC_URL = 'http://tasks.example.test'
+    const r = await app.request('http://evil.example/api/auth/forgot', { method: 'POST', headers: { 'content-type': 'application/json', host: 'evil.example' }, body: JSON.stringify({ email: 'eve@example.test' }) })
+    assert.equal(r.status, 200)
+    assert.equal(mails.length, 1)
+    assert.match(mails[0].text, /^http:\/\/tasks\.example\.test\/reset\/[\w-]+$/m)
+    assert.doesNotMatch(mails[0].text, /evil/)
+  } finally {
+    useTestTransport(null)
+    delete process.env.PUBLIC_URL
+  }
+
+  // A new password ends the API tokens made under the old one: changed by the person, reset by link, or temporary.
+  const token = async () => (await eve.json('POST', '/api/me/tokens', { name: 'ci' })).token as string
+  const works = async (t: string) => (await client(t).call('GET', '/api/me')).status
+  let tok = await token()
+  assert.equal(await works(tok), 200)
+  assert.equal((await eve.call('POST', '/api/me/password', { current: 'eve-first-1', password: 'eve-second-2' })).status, 200)
+  assert.equal(await works(tok), 401)
+  assert.equal((await eve.call('GET', '/api/me')).status, 200) // the session that changed it stays
+  tok = await token()
+  const link = await admin.json('POST', `/api/admin/users/${eveId}/reset-link`)
+  assert.equal((await eve.call('POST', `/api/auth/reset/${link.token}`, { password: 'eve-third-3' })).status, 200)
+  assert.equal(await works(tok), 401)
+  tok = await token()
+  const temp = await admin.json('POST', `/api/admin/users/${eveId}/temp-password`)
+  assert.equal(await works(tok), 401)
+
+  // A temporary password only reaches the password change, on the server too (not just in the web app).
+  assert.equal((await eve.call('POST', '/api/auth/login', { email: 'eve@example.test', password: temp.password })).status, 200)
+  assert.equal((await eve.json('GET', '/api/me')).mustChangePassword, true)
+  assert.equal((await eve.json('GET', '/api/projects')).error, 'password_change_required')
+  assert.equal((await eve.json('POST', '/api/me/tokens', { name: 'ci' })).error, 'password_change_required')
+  assert.equal((await eve.call('POST', '/api/me/password', { current: temp.password, password: 'eve-fourth-4' })).status, 200)
+  assert.equal((await eve.call('GET', '/api/projects')).status, 200)
+
+  // Notifications carry the issue's title: someone taken off a private project no longer sees them.
+  assert.equal((await admin.call('POST', '/api/projects', { key: 'GONE', name: 'Private', visibility: 'private' })).status, 201)
+  const roles = (list: object[]) => admin.call('PUT', '/api/projects/GONE/roles', { roles: [{ user: adminId, role: 'admin' }, ...list] })
+  assert.equal((await roles([{ user: eveId, role: 'member' }])).status, 200)
+  assert.equal((await admin.call('POST', '/api/projects/GONE/issues', { title: '비밀 계획', assignee: eveId })).status, 201)
+  const seen = async () => (await eve.list('GET', '/api/notifications')).filter((n: any) => n.data.key === 'GONE-1').length
+  assert.equal(await seen(), 1)
+  await roles([])
+  assert.equal(await seen(), 0)
+  assert.equal((await eve.list('GET', '/api/notifications?unread=1')).length, 0)
+  await roles([{ user: eveId, role: 'member' }])
+  assert.equal(await seen(), 1)
+})
+
+test('a token and a cookie together: a stale cookie does not block the token, and neither opens a way around the cross-site check', async () => {
+  const { token } = await bob.json('POST', '/api/me/tokens', { name: 'both', days: 1 })
+  const send = (method: string, headers: Record<string, string>) =>
+    app.request('/api/notifications' + (method === 'POST' ? '/read' : ''), { method, headers: { 'content-type': 'application/json', ...headers }, body: method === 'POST' ? '{}' : undefined })
+  const auth = { authorization: `Bearer ${token}` }, evil = { origin: 'http://evil.example' }
+  assert.equal((await send('GET', { ...auth, cookie: 'sid=left-over' })).status, 200)
+  assert.equal((await send('POST', { ...auth, cookie: 'sid=left-over' })).status, 200)
+  assert.equal((await send('GET', { cookie: 'sid=left-over' })).status, 401)
+  assert.equal((await send('POST', { ...auth, ...evil })).status, 200) // a token alone is no browser session
+  // With a cookie the origin is checked, whatever the token: a page elsewhere can't ride a real session by adding a header.
+  for (const cookie of ['sid=left-over', bob.cookie])
+    for (const h of [auth, { authorization: 'Bearer th_nope' }]) assert.equal((await send('POST', { ...h, ...evil, cookie })).status, 403)
+  assert.equal((await send('POST', { ...auth, cookie: bob.cookie, origin: 'http://tasks.example.test', host: 'tasks.example.test' })).status, 200)
 })
 
 test('helpers', () => {

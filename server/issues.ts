@@ -12,6 +12,9 @@ import { canEdit, canSeeProject, LEVEL, projectsFor } from './access.ts'
 
 type Q = pg.PoolClient
 
+// A type by id or name; the project's own type wins over a built-in one of the same name.
+const TYPE_SQL = `SELECT id, name, level FROM issue_types WHERE (project_id IS NULL OR project_id = $1) AND (id::text = $2 OR name = $2) ORDER BY project_id NULLS LAST LIMIT 1`
+
 export const KEY_RE = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 // The issue as the API returns it. `list` leaves out the description doc.
@@ -68,7 +71,7 @@ async function parseField(q: Q, issue: Issue, field: string, v: unknown): Promis
       return { col: 'doc', db: d, log: plain(docText(d)), cur: issue.doc }
     }
     case 'type': {
-      const [id, row] = await ref(`SELECT id, name, level FROM issue_types WHERE (project_id IS NULL OR project_id = $1) AND (id::text = $2 OR name = $2)`, [issue.projectId, String(idOf(v))])
+      const [id, row] = await ref(TYPE_SQL, [issue.projectId, String(idOf(v))])
       return { col: 'type_id', db: id, log: row, cur: issue.type }
     }
     case 'priority': {
@@ -257,8 +260,7 @@ export function registerIssues(app: Hono<Env>, db: Db, dataDir: string) {
       // Locks the project row: numbers have no gaps and new issues get distinct ranks at the bottom.
       const { issue_seq: number } = (await q.query('UPDATE projects SET issue_seq = issue_seq + 1 WHERE id = $1 RETURNING issue_seq', [project.id])).rows[0]
       const status = (await q.query('SELECT id FROM statuses WHERE project_id = $1 ORDER BY position LIMIT 1', [project.id])).rows[0]
-      const type = (await q.query(`SELECT id FROM issue_types WHERE (project_id IS NULL OR project_id = $1) AND (id::text = $2 OR name = $2) ORDER BY project_id NULLS LAST LIMIT 1`,
-        [project.id, String(b.type ?? '작업')])).rows[0]
+      const type = (await q.query(TYPE_SQL, [project.id, String(b.type ?? '작업')])).rows[0]
       if (!type) throw new HttpError(400, 'bad_field', { field: 'type' })
       const last = (await q.query('SELECT max(rank COLLATE "C") AS r FROM issues WHERE project_id = $1', [project.id])).rows[0].r
       const title = typeof b.title === 'string' ? b.title.trim() : ''
@@ -358,8 +360,7 @@ export function registerIssues(app: Hono<Env>, db: Db, dataDir: string) {
   })
 
   app.delete('/api/issues/:key', async (c) => {
-    await editing(c, async (q, { issue, level }) => {
-      if (level < LEVEL.member && issue.reporter.id !== user(c).id) throw new HttpError(403, 'forbidden')
+    await editing(c, async (q, { issue }) => {
       await q.query('UPDATE issues SET deleted_at = now(), lock_version = lock_version + 1 WHERE id = $1', [issue.id])
       await q.query(`INSERT INTO issue_changes (issue_id, actor_id, field) VALUES ($1, $2, 'deleted')`, [issue.id, user(c).id])
       await enqueue(q, issue, user(c), 'issue.deleted')
@@ -523,11 +524,13 @@ export function registerIssues(app: Hono<Env>, db: Db, dataDir: string) {
     return c.json({ ok: true })
   })
 
+  // Only for projects the person can still see: a notification carries the issue's title and comment text.
   app.get('/api/notifications', async (c) =>
     c.json((await db.query(`SELECT n.id, n.kind, n.data, n.created_at AS "createdAt", n.read_at AS "readAt",
         CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id', u.id, 'name', u.name) END AS actor
-      FROM notifications n LEFT JOIN users u ON u.id = n.actor_id WHERE n.user_id = $1 AND ($2::boolean IS NOT TRUE OR n.read_at IS NULL)
-      ORDER BY n.id DESC LIMIT 100`, [user(c).id, c.req.query('unread') === '1'])).rows))
+      FROM notifications n JOIN issues i ON i.id = n.issue_id LEFT JOIN users u ON u.id = n.actor_id
+      WHERE n.user_id = $1 AND ($2::boolean IS NOT TRUE OR n.read_at IS NULL) AND i.project_id = ANY($3)
+      ORDER BY n.id DESC LIMIT 100`, [user(c).id, c.req.query('unread') === '1', (await projectsFor(db, user(c))).map((p) => p.id)])).rows))
   app.post('/api/notifications/read', async (c) => {
     const b = await body(c)
     const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter(Number.isInteger) : null
