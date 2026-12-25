@@ -18,18 +18,18 @@
     "dev:db": "tsx scripts/dev-db.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.12",
+    "@hono/node-server": "^2.1.13",
     "fractional-indexing": "^4.0.0",
-    "hono": "^5.0.3",
-    "nodemailer": "^10.6.7",
+    "hono": "^5.0.4",
+    "nodemailer": "^10.6.10",
     "pg": "^8.23.1",
     "ws": "^8.23.4"
   },
   "devDependencies": {
-    "@tiptap/extension-mention": "^3.35.2",
-    "@tiptap/pm": "^3.35.2",
-    "@tiptap/react": "^3.35.2",
-    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/extension-mention": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/suggestion": "^3.35.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
@@ -42,7 +42,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.3"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   }
 }
